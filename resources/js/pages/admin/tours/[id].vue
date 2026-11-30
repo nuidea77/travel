@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Crosshair, Loader2, Plus, Save, Trash2 } from "lucide-vue-next";
+import { ArrowLeft, Crosshair, Loader2, MapPin, Plus, Save, Trash2 } from "lucide-vue-next";
 import type { Tour } from "~/types";
 import { adminError } from "~/composables/useAdmin";
 
@@ -13,7 +13,7 @@ useSeoMeta({ title: () => (isNew.value ? "New tour — admin" : "Edit tour — a
 type MetaOptions = {
   images: string[];
   tour_categories: { id: number; name: string }[];
-  destinations: { id: number; name: string }[];
+  destinations: { id: number; name: string; lat: number | string | null; lng: number | string | null }[];
 };
 
 const { data: meta } = await useAsyncData("admin-meta-options", () => adminFetch<MetaOptions>("/meta"));
@@ -193,14 +193,38 @@ function addDay() {
   });
 }
 
-// which day the next map click places
-const activeDayIndex = ref(0);
-const mapBlock = ref<HTMLElement | null>(null);
+// the day whose inline map picker is open (-1 = none)
+const openPicker = ref(-1);
+// days whose map label was filled in automatically from a map pick
+const autoLabelled = new WeakSet<object>();
 
-function pickOnMap(index: number) {
-  activeDayIndex.value = index;
-  mapBlock.value?.scrollIntoView({ behavior: "smooth", block: "center" });
+function togglePicker(index: number) {
+  openPicker.value = openPicker.value === index ? -1 : index;
 }
+
+function onDayPick(day: Day, name: string | null, explicit: boolean) {
+  if (!name) return;
+  // a named place always renames the stop; a bare map click only fills
+  // a label the editor has not typed themselves
+  if (explicit || !day.map_label || autoLabelled.has(day)) {
+    day.map_label = name;
+    autoLabelled.add(day);
+  }
+}
+
+function clearLocation(day: Day) {
+  day.lat = null;
+  day.lng = null;
+  if (autoLabelled.has(day)) day.map_label = "";
+}
+
+// overview map: clicking a pin opens that day's picker
+const overviewIndex = computed({
+  get: () => Math.max(0, openPicker.value),
+  set: (i: number) => {
+    openPicker.value = i;
+  },
+});
 
 function onMapSet({ index, lat, lng }: { index: number; lat: number; lng: number }) {
   const day = form.itinerary_days[index];
@@ -209,10 +233,12 @@ function onMapSet({ index, lat, lng }: { index: number; lat: number; lng: number
   day.lng = lng;
 }
 
+const placedDays = computed(() => form.itinerary_days.filter((d) => d.lat && d.lng).length);
+
 watch(
   () => form.itinerary_days.length,
   (len) => {
-    if (activeDayIndex.value >= len) activeDayIndex.value = Math.max(0, len - 1);
+    if (openPicker.value >= len) openPicker.value = -1;
   },
 );
 </script>
@@ -316,25 +342,13 @@ watch(
             v-for="(day, i) in form.itinerary_days"
             :key="i"
             class="mb-3 rounded-lg border p-3 transition-colors"
-            :class="i === activeDayIndex ? 'border-primary-400 bg-primary-50/40' : 'border-slate-200'"
+            :class="i === openPicker ? 'border-primary-400 bg-primary-50/40' : 'border-slate-200'"
           >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-extrabold uppercase text-primary-700">Day {{ i + 1 }}</span>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  class="adm-btn-outline !px-2.5"
-                  :class="{ '!border-primary-500 !text-primary-700': i === activeDayIndex }"
-                  :title="day.lat ? 'Move this stop on the map' : 'Place this stop on the map'"
-                  @click="pickOnMap(i)"
-                >
-                  <Crosshair :size="14" />
-                  <span class="hidden sm:inline">{{ day.lat ? "On map" : "Set on map" }}</span>
-                </button>
-                <button type="button" class="adm-btn-danger !px-2.5" @click="form.itinerary_days.splice(i, 1)">
-                  <Trash2 :size="14" />
-                </button>
-              </div>
+              <button type="button" class="adm-btn-danger !px-2.5" @click="form.itinerary_days.splice(i, 1)">
+                <Trash2 :size="14" />
+              </button>
             </div>
             <div class="space-y-2">
               <input v-model="day.title" placeholder="Day title" class="adm-input" />
@@ -344,39 +358,55 @@ watch(
                 <input v-model="day.accommodation" placeholder="Accommodation" class="adm-input" />
                 <input v-model="day.distance" placeholder="Distance" class="adm-input" />
               </div>
-              <div class="grid gap-2 sm:grid-cols-3">
-                <input v-model="day.map_label" placeholder="Map label (short place name)" class="adm-input" />
-                <p class="flex items-center rounded-lg bg-slate-50 px-3 text-xs font-semibold text-slate-500 sm:col-span-2">
-                  <template v-if="day.lat && day.lng">
-                    📍 {{ Number(day.lat).toFixed(4) }}, {{ Number(day.lng).toFixed(4) }}
-                    <button type="button" class="ml-auto font-bold text-red-500 hover:underline" @click="day.lat = null; day.lng = null">
-                      Clear
-                    </button>
-                  </template>
-                  <template v-else>No location yet — press "Set on map", then click the map below.</template>
-                </p>
+
+              <!-- location: picked on the map, never typed -->
+              <div class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
+                <template v-if="day.lat && day.lng">
+                  <span class="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                    <MapPin :size="13" /> On the map
+                  </span>
+                  <input
+                    v-model="day.map_label"
+                    placeholder="Name shown on the map"
+                    class="adm-input !w-52 !py-1.5 text-xs"
+                    title="Name shown next to this stop on the tour map"
+                  />
+                  <button type="button" class="adm-btn-outline !py-1.5 text-xs" @click="togglePicker(i)">
+                    <Crosshair :size="13" /> {{ openPicker === i ? "Done" : "Change" }}
+                  </button>
+                  <button type="button" class="text-xs font-bold text-red-500 hover:underline" @click="clearLocation(day)">
+                    Remove
+                  </button>
+                </template>
+                <template v-else>
+                  <span class="text-xs font-semibold text-slate-400">No location on the map yet.</span>
+                  <button type="button" class="adm-btn-primary ml-auto !py-1.5 text-xs" @click="togglePicker(i)">
+                    <Crosshair :size="13" /> {{ openPicker === i ? "Close map" : "Choose on map" }}
+                  </button>
+                </template>
               </div>
+
+              <AdminMapPicker
+                v-if="openPicker === i"
+                v-model:lat="day.lat"
+                v-model:lng="day.lng"
+                :places="meta?.destinations ?? []"
+                @pick="(name, explicit) => onDayPick(day, name, explicit)"
+              />
             </div>
           </div>
 
-          <div ref="mapBlock" class="mt-5">
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p class="adm-label !mb-0">Route map — click to place <b>Day {{ activeDayIndex + 1 }}</b>, drag pins to adjust</p>
-              <select v-model.number="activeDayIndex" class="adm-input !w-44 !py-1.5 text-xs">
-                <option v-for="(day, i) in form.itinerary_days" :key="i" :value="i">
-                  Day {{ i + 1 }} — {{ (day.map_label || day.title || "untitled").slice(0, 22) }}
-                </option>
-              </select>
-            </div>
+          <div v-if="placedDays > 0" class="mt-5">
+            <p class="adm-label">Route overview — drag a pin to adjust, click one to edit that day</p>
             <AdminRouteMapEditor
-              v-if="form.itinerary_days.length > 0"
-              v-model:active-index="activeDayIndex"
+              v-model:active-index="overviewIndex"
+              :click-to-place="false"
               :days="form.itinerary_days"
               @set="onMapSet"
             />
           </div>
           <p class="mt-2 text-xs text-slate-400">
-            Two or more placed days give the tour page its route map.
+            Two or more days with a location give the tour page its route map.
           </p>
         </section>
 

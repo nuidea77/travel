@@ -9,7 +9,7 @@ type Day = {
   lng: string | number | null;
 };
 
-const props = defineProps<{ days: Day[]; activeIndex: number }>();
+const props = defineProps<{ days: Day[]; activeIndex: number; clickToPlace?: boolean }>();
 const emit = defineEmits<{
   (e: "update:activeIndex", value: number): void;
   (e: "set", payload: { index: number; lat: number; lng: number }): void;
@@ -90,6 +90,7 @@ onMounted(async () => {
   }).addTo(map);
   layer = L.layerGroup().addTo(map);
   map.on("click", (e: Leaflet.LeafletMouseEvent) => {
+    if (props.clickToPlace === false) return;
     if (props.activeIndex >= 0 && props.activeIndex < props.days.length) {
       setDay(props.activeIndex, e.latlng.lat, e.latlng.lng);
     }

@@ -32,7 +32,7 @@ class MetaAdminController extends Controller
             'recent_messages' => ContactMessage::latest()->limit(6)->get(),
             'images' => SiteImages::options(),
             'tour_categories' => TourCategory::orderBy('sort_order')->get(['id', 'name']),
-            'destinations' => Destination::orderBy('sort_order')->get(['id', 'name']),
+            'destinations' => Destination::orderBy('name')->get(['id', 'name', 'lat', 'lng']),
             'post_categories' => PostCategory::orderBy('sort_order')->get(['id', 'name']),
             'tours' => Tour::orderBy('title')->get(['id', 'title']),
         ]);
