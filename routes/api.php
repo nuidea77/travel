@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\ProfileController;
+use App\Http\Controllers\Api\Admin\UserAdminController;
 use App\Http\Controllers\Api\Admin\AuthController;
 use App\Http\Controllers\Api\Admin\BookingAdminController;
 use App\Http\Controllers\Api\Admin\ContactMessageAdminController;
@@ -51,6 +53,13 @@ Route::post('/admin/login', [AuthController::class, 'login'])->middleware('throt
 Route::prefix('admin')->middleware('auth.admin')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/password', [ProfileController::class, 'password']);
+
+    Route::get('/users', [UserAdminController::class, 'index']);
+    Route::post('/users', [UserAdminController::class, 'store']);
+    Route::put('/users/{user}', [UserAdminController::class, 'update']);
+    Route::delete('/users/{user}', [UserAdminController::class, 'destroy']);
     Route::get('/meta', [MetaAdminController::class, 'index']);
 
     // Tours use route-model binding by id here (public routes bind by slug).

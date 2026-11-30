@@ -30,6 +30,8 @@ export const router = createRouter({
     { path: "/admin/bookings", component: () => import("~/pages/admin/bookings.vue"), meta: admin },
     { path: "/admin/messages", component: () => import("~/pages/admin/messages.vue"), meta: admin },
     { path: "/admin/settings", component: () => import("~/pages/admin/settings.vue"), meta: admin },
+    { path: "/admin/users", component: () => import("~/pages/admin/users.vue"), meta: admin },
+    { path: "/admin/profile", component: () => import("~/pages/admin/profile.vue"), meta: admin },
 
     { path: "/:pathMatch(.*)*", component: () => import("~/pages/not-found.vue") },
   ],

@@ -14,6 +14,8 @@ import {
   Newspaper,
   Settings,
   Star,
+  UserRound,
+  Users,
   X,
 } from "lucide-vue-next";
 import { avatarTint, initials } from "~/utils/admin-ui";
@@ -54,7 +56,10 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: "System",
-    items: [{ label: "Settings", href: "/admin/settings", icon: Settings }],
+    items: [
+      { label: "Admin users", href: "/admin/users", icon: Users },
+      { label: "Settings", href: "/admin/settings", icon: Settings },
+    ],
   },
 ];
 
@@ -69,6 +74,7 @@ const pageTitle = computed(() => {
   if (/\/admin\/tours\/\d+$/.test(route.path)) return "Edit tour";
   if (/\/admin\/posts\/new$/.test(route.path)) return "New post";
   if (/\/admin\/posts\/\d+$/.test(route.path)) return "Edit post";
+  if (route.path === "/admin/profile") return "My profile";
   return hit?.label ?? "Admin";
 });
 
@@ -212,6 +218,12 @@ onMounted(async () => {
             v-if="menu"
             class="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200/70 bg-white py-1.5 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.25)]"
           >
+            <NuxtLink to="/admin/profile" class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50">
+              <UserRound :size="15" /> My profile
+            </NuxtLink>
+            <NuxtLink to="/admin/users" class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50">
+              <Users :size="15" /> Admin users
+            </NuxtLink>
             <NuxtLink to="/admin/settings" class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50">
               <Settings :size="15" /> Site settings
             </NuxtLink>
