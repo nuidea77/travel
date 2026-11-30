@@ -11,7 +11,8 @@ set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BRANCH="${BRANCH:-$(git -C "$APP_DIR" rev-parse --abbrev-ref HEAD)}"
-PHP_FPM="${PHP_FPM:-php8.3-fpm}"
+# the PHP-FPM service matching the php binary in use (php8.3-fpm, php8.4-fpm, ...)
+PHP_FPM="${PHP_FPM:-php$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')-fpm}"
 WEB_USER="${WEB_USER:-www-data}"
 SKIP_PULL="${SKIP_PULL:-0}"
 

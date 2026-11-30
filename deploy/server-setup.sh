@@ -8,7 +8,7 @@
 # Optional env: REPO (git URL), BRANCH, APP_DIR, SKIP_SSL=1 (when DNS
 # does not point at the server yet; run certbot later).
 #
-# Installs nginx, PHP 8.3-FPM, MySQL, Node 22 and Composer; creates the
+# Installs nginx, PHP 8.3+ FPM, MySQL, Node 22 and Composer; creates the
 # database with a random password; clones the code; writes .env; seeds
 # the content and the first admin; configures nginx + HTTPS + firewall;
 # then runs deploy/deploy.sh. Safe to re-run.
@@ -35,13 +35,56 @@ apt-get update -y
 apt-get install -y software-properties-common ca-certificates curl gnupg unzip git ufw \
   nginx mysql-server certbot python3-certbot-nginx
 
-if ! apt-cache show php8.3-fpm >/dev/null 2>&1; then
-  # Ubuntu 22.04 ships PHP 8.1: use the ondrej/php PPA for 8.3
-  add-apt-repository -y ppa:ondrej/php
+step "PHP"
+. /etc/os-release
+echo "OS: ${PRETTY_NAME:-unknown} (${VERSION_CODENAME:-?})"
+
+# newest supported PHP that apt can actually install (Laravel 13 needs 8.3+)
+pick_php() {
+  local v policy
+  for v in 8.3 8.4 8.5; do
+    # no pipe into grep -q here: with pipefail, SIGPIPE would read as "not found"
+    policy="$(apt-cache policy "php${v}-fpm" 2>/dev/null || true)"
+    if [[ "$policy" =~ Candidate:\ [0-9] ]]; then
+      echo "$v"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PHP_VER="$(pick_php || true)"
+
+if [ -z "$PHP_VER" ] && [ "${ID:-}" = "ubuntu" ]; then
+  # PHP lives in "universe", which some cloud images ship disabled
+  add-apt-repository -y universe
   apt-get update -y
+  PHP_VER="$(pick_php || true)"
 fi
-apt-get install -y php8.3-fpm php8.3-cli php8.3-mysql php8.3-mbstring php8.3-xml \
-  php8.3-curl php8.3-zip php8.3-bcmath php8.3-intl php8.3-gd php8.3-opcache
+
+if [ -z "$PHP_VER" ]; then
+  if [ "${ID:-}" = "ubuntu" ]; then
+    # older releases (e.g. 22.04 ships PHP 8.1): Ondřej Surý's PPA
+    add-apt-repository -y ppa:ondrej/php
+  elif [ "${ID:-}" = "debian" ]; then
+    curl -fsSL https://packages.sury.org/php/apt.gpg -o /usr/share/keyrings/deb.sury.org-php.gpg
+    echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ ${VERSION_CODENAME} main" \
+      > /etc/apt/sources.list.d/sury-php.list
+  fi
+  apt-get update -y
+  PHP_VER="$(pick_php || true)"
+fi
+
+[ -n "$PHP_VER" ] || die "no PHP 8.3+ package available for ${PRETTY_NAME:-this OS}. Use Ubuntu 22.04/24.04 or Debian 12, or install php8.3-fpm manually and re-run."
+echo "Using PHP ${PHP_VER}"
+
+apt-get install -y "php${PHP_VER}-fpm" "php${PHP_VER}-cli" "php${PHP_VER}-mysql" "php${PHP_VER}-mbstring" \
+  "php${PHP_VER}-xml" "php${PHP_VER}-curl" "php${PHP_VER}-zip" "php${PHP_VER}-bcmath" "php${PHP_VER}-intl" \
+  "php${PHP_VER}-gd"
+# opcache is built in from PHP 8.5; separate package before that
+apt-get install -y "php${PHP_VER}-opcache" 2>/dev/null || true
+update-alternatives --set php "/usr/bin/php${PHP_VER}" 2>/dev/null || true
+PHP_FPM="php${PHP_VER}-fpm"
 
 step "Composer"
 if ! command -v composer >/dev/null; then
@@ -60,7 +103,7 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
 fi
 
 step "PHP production settings"
-cat > /etc/php/8.3/fpm/conf.d/99-mmongolia.ini <<'INI'
+cat > "/etc/php/${PHP_VER}/fpm/conf.d/99-mmongolia.ini" <<'INI'
 expose_php = Off
 memory_limit = 256M
 upload_max_filesize = 16M
@@ -70,7 +113,8 @@ opcache.memory_consumption = 192
 opcache.max_accelerated_files = 20000
 opcache.validate_timestamps = 0
 INI
-systemctl restart php8.3-fpm
+systemctl enable --now "$PHP_FPM"
+systemctl restart "$PHP_FPM"
 
 step "MySQL database"
 systemctl enable --now mysql
@@ -117,7 +161,7 @@ fi
 step "Building the app (deploy/deploy.sh)"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
 grep -q '^APP_KEY=base64:' .env || php artisan key:generate --force
-SKIP_PULL=1 bash deploy/deploy.sh
+SKIP_PULL=1 PHP_FPM="$PHP_FPM" bash deploy/deploy.sh
 
 if [ "$FIRST_RUN" = "1" ]; then
   step "Seeding content and the first admin"
@@ -126,7 +170,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 step "nginx"
-sed -e "s|__DOMAIN__|${DOMAIN}|g" -e "s|__ROOT__|${APP_DIR}|g" deploy/nginx.conf \
+sed -e "s|__DOMAIN__|${DOMAIN}|g" -e "s|__ROOT__|${APP_DIR}|g" -e "s|__PHP_FPM__|${PHP_FPM}|g" deploy/nginx.conf \
   > /etc/nginx/sites-available/mmongolia
 ln -sf /etc/nginx/sites-available/mmongolia /etc/nginx/sites-enabled/mmongolia
 rm -f /etc/nginx/sites-enabled/default
