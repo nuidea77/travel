@@ -5,14 +5,14 @@ namespace App\Support;
 class SiteImages
 {
     /**
-     * Images shipped with the Nuxt frontend (nuxt/public/images), as
-     * absolute web paths the frontend can render directly. Scans the
-     * directory so imported tour/destination photos show up in the
-     * admin image pickers automatically.
+     * Images shipped in public/images, as absolute web paths the
+     * frontend can render directly. Scans the directory so imported
+     * tour/destination photos show up in the admin image pickers
+     * automatically.
      */
     public static function options(): array
     {
-        $root = base_path('nuxt/public/images');
+        $root = public_path('images');
         if (! is_dir($root)) {
             return [];
         }
