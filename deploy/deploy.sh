@@ -39,8 +39,14 @@ step "Frontend build"
 npm ci --no-audit --no-fund
 npm run build
 
+step "Database backup (before migrating)"
+bash "$APP_DIR/deploy/backup.sh" pre-deploy
+
 step "Database migrations"
-php artisan migrate --force
+# --isolated: a lock, so two deploys can never migrate at the same time.
+# The lock uses the file cache: the database cache table may not exist yet.
+php artisan config:clear >/dev/null
+env CACHE_STORE=file php artisan migrate --force --isolated
 
 step "Caches"
 php artisan optimize:clear

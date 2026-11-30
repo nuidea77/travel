@@ -36,6 +36,7 @@ apt-get install -y software-properties-common ca-certificates curl gnupg unzip g
   nginx mysql-server certbot python3-certbot-nginx
 
 step "PHP"
+# shellcheck disable=SC1091
 . /etc/os-release
 echo "OS: ${PRETTY_NAME:-unknown} (${VERSION_CODENAME:-?})"
 
@@ -190,6 +191,10 @@ fi
 step "Laravel scheduler"
 echo "* * * * * www-data cd ${APP_DIR} && php artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/mmongolia
 
+step "Daily database backup (03:15, kept 14 days in /var/backups/mmongolia)"
+echo "15 3 * * * root bash ${APP_DIR}/deploy/backup.sh daily >> /var/log/mmongolia-backup.log 2>&1" > /etc/cron.d/mmongolia-backup
+chmod 644 /etc/cron.d/mmongolia-backup
+
 SCHEME=https; [ "$SKIP_SSL" = "1" ] && SCHEME=http
 cat <<DONE
 
@@ -201,4 +206,6 @@ $(printf '\033[1;32m')Done.$(printf '\033[0m')
 
 Sign in and change the password under My profile.
 Future updates:  cd ${APP_DIR} && sudo bash deploy/deploy.sh
+Backup now:      sudo bash ${APP_DIR}/deploy/backup.sh manual
+Restore:         sudo bash ${APP_DIR}/deploy/restore.sh   (lists backups)
 DONE

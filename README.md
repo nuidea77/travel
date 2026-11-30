@@ -130,6 +130,33 @@ Useful paths: app `/var/www/mmongolia`, logs
 `storage/logs/laravel-*.log` and `/var/log/nginx/`, nginx site
 `/etc/nginx/sites-available/mmongolia`.
 
+## Protecting the production database
+
+- **Automatic backups.** `deploy/backup.sh` dumps the database (consistent
+  `mysqldump --single-transaction`, gzipped, verified) into
+  `/var/backups/mmongolia` (root-only). It runs daily at 03:15 from cron
+  (installed by `server-setup.sh`) and before every migration in
+  `deploy.sh`. Backups older than 14 days are removed (`KEEP_DAYS`).
+  Log: `/var/log/mmongolia-backup.log`.
+  - Back up now: `sudo bash deploy/backup.sh manual`
+- **Restore.** `sudo bash deploy/restore.sh` lists backups;
+  `sudo bash deploy/restore.sh /var/backups/mmongolia/<file>.sql.gz`
+  restores one. It asks you to type `RESTORE`, saves the current database
+  first (a `pre-restore` backup, so a restore can be undone) and keeps the
+  site in maintenance mode while it runs.
+- **Destructive commands are blocked** when `APP_ENV=production`:
+  `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback`
+  and `db:wipe` refuse to run. Use them only on your local copy.
+- **Seeding is safe to repeat.** `db:seed` only creates the admin if that
+  email does not exist (an existing password is never reset) and skips the
+  starter content once the site has tours, so admin edits are never
+  overwritten or duplicated.
+- **One migration at a time.** Deploys run `migrate --isolated`, so two
+  overlapping deploys cannot migrate together.
+- **Keep a copy off the server.** If the server's disk dies, backups on it
+  die too. Copy `/var/backups/mmongolia` elsewhere regularly, e.g. from
+  your computer: `scp -r root@SERVER:/var/backups/mmongolia ./backups`.
+
 ## Going to production — security checklist
 
 Set these before the site goes live:
