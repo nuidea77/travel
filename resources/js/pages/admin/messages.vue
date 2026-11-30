@@ -41,7 +41,7 @@ async function remove(m: MessageRow) {
 
 <template>
   <div>
-    <h1 class="mb-6 text-2xl font-extrabold text-slate-900">Contact messages</h1>
+    <h1 class="mb-6 text-2xl font-bold text-slate-900">Contact messages</h1>
 
     <div class="space-y-3">
       <article
@@ -52,7 +52,7 @@ async function remove(m: MessageRow) {
       >
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="font-extrabold text-slate-900">
+            <p class="font-bold text-slate-900">
               {{ m.name }}
               <span v-if="!m.is_read" class="ml-1.5 rounded bg-primary-700 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">new</span>
             </p>

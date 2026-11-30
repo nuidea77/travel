@@ -248,7 +248,7 @@ watch(
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <NuxtLink to="/admin/tours" class="adm-btn-outline !px-2.5"><ArrowLeft :size="15" /></NuxtLink>
-        <h1 class="text-2xl font-extrabold text-slate-900">
+        <h1 class="adm-page-title">
           {{ isNew ? "New tour" : form.title || "Edit tour" }}
         </h1>
       </div>
@@ -268,7 +268,7 @@ watch(
       <div class="space-y-6">
         <!-- basics -->
         <section class="adm-card">
-          <h2 class="mb-4 font-extrabold text-slate-900">Basics</h2>
+          <h2 class="mb-4 font-bold text-slate-900">Basics</h2>
           <div class="grid gap-4 sm:grid-cols-2">
             <div><label class="adm-label">Title *</label><input v-model="form.title" required class="adm-input" /></div>
             <div><label class="adm-label">Slug *</label><input v-model="form.slug" required class="adm-input" /></div>
@@ -305,7 +305,7 @@ watch(
 
         <!-- lists -->
         <section class="adm-card">
-          <h2 class="mb-4 font-extrabold text-slate-900">Highlights &amp; services <span class="text-xs font-semibold text-slate-400">(one per line)</span></h2>
+          <h2 class="mb-4 font-bold text-slate-900">Highlights &amp; services <span class="text-xs font-semibold text-slate-400">(one per line)</span></h2>
           <div class="grid gap-4 lg:grid-cols-3">
             <div><label class="adm-label">Highlights</label><textarea v-model="form.highlightsText" rows="6" class="adm-input" /></div>
             <div><label class="adm-label">Included</label><textarea v-model="form.includedText" rows="6" class="adm-input" /></div>
@@ -335,7 +335,7 @@ watch(
         <!-- itinerary -->
         <section class="adm-card">
           <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-extrabold text-slate-900">Itinerary ({{ form.itinerary_days.length }} days)</h2>
+            <h2 class="font-bold text-slate-900">Itinerary ({{ form.itinerary_days.length }} days)</h2>
             <button type="button" class="adm-btn-outline" @click="addDay"><Plus :size="13" /> Add day</button>
           </div>
           <div
@@ -413,7 +413,7 @@ watch(
         <!-- prices & departures -->
         <section class="adm-card">
           <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-extrabold text-slate-900">Pax based prices</h2>
+            <h2 class="font-bold text-slate-900">Pax based prices</h2>
             <button type="button" class="adm-btn-outline" @click="form.prices.push({ min_people: 1, max_people: 2, price: 0 })">
               <Plus :size="13" /> Add tier
             </button>
@@ -428,7 +428,7 @@ watch(
           </div>
 
           <div class="mb-4 mt-6 flex items-center justify-between">
-            <h2 class="font-extrabold text-slate-900">Departures</h2>
+            <h2 class="font-bold text-slate-900">Departures</h2>
             <button
               type="button"
               class="adm-btn-outline"
@@ -456,7 +456,7 @@ watch(
       <!-- sidebar -->
       <aside class="space-y-6">
         <section class="adm-card">
-          <h2 class="mb-3 font-extrabold text-slate-900">Visibility</h2>
+          <h2 class="mb-3 font-bold text-slate-900">Visibility</h2>
           <label class="flex items-center gap-2 py-1 text-sm font-semibold text-slate-700">
             <input v-model="form.is_published" type="checkbox" class="h-4 w-4 accent-primary-700" /> Published
           </label>
@@ -473,7 +473,7 @@ watch(
         </section>
 
         <section class="adm-card">
-          <h2 class="mb-3 font-extrabold text-slate-900">Categories</h2>
+          <h2 class="mb-3 font-bold text-slate-900">Categories</h2>
           <label
             v-for="cat in meta?.tour_categories ?? []"
             :key="cat.id"
@@ -485,7 +485,7 @@ watch(
         </section>
 
         <section class="adm-card">
-          <h2 class="mb-3 font-extrabold text-slate-900">Destinations</h2>
+          <h2 class="mb-3 font-bold text-slate-900">Destinations</h2>
           <label
             v-for="dest in meta?.destinations ?? []"
             :key="dest.id"

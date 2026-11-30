@@ -37,7 +37,7 @@ async function remove(post: Post) {
 <template>
   <div>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-extrabold text-slate-900">Blog posts</h1>
+      <h1 class="adm-page-title">Blog posts</h1>
       <div class="flex items-center gap-2">
         <form class="relative" @submit.prevent="doSearch">
           <Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -49,7 +49,7 @@ async function remove(post: Post) {
 
     <div class="adm-card overflow-x-auto !p-0">
       <table class="w-full min-w-[680px]">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-100">
           <tr>
             <th class="adm-th">Title</th>
             <th class="adm-th">Category</th>
@@ -59,7 +59,7 @@ async function remove(post: Post) {
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="post in posts?.data ?? []" :key="post.id" class="hover:bg-slate-50">
+          <tr v-for="post in posts?.data ?? []" :key="post.id" class="transition-colors hover:bg-slate-50/70">
             <td class="adm-td">
               <NuxtLink :to="`/admin/posts/${post.id}`" class="font-bold text-primary-700 hover:underline">
                 {{ post.title }}

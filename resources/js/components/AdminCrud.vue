@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-vue-next";
+import { Loader2, Pencil, Plus, Save, Search, Trash2, X } from "lucide-vue-next";
 import { adminError } from "~/composables/useAdmin";
 
 type FieldType =
@@ -49,6 +49,15 @@ const {
   adminFetch<Record<string, unknown>[]>(props.endpoint),
 );
 const rows = computed(() => rowsData.value ?? []);
+
+const q = ref("");
+const filteredRows = computed(() => {
+  const term = q.value.trim().toLowerCase();
+  if (!term) return rows.value;
+  return rows.value.filter((row) =>
+    props.columns.some((col) => cell(row, col.key).toLowerCase().includes(term)),
+  );
+});
 
 function blank(): Record<string, unknown> {
   const row: Record<string, unknown> = {};
@@ -118,18 +127,34 @@ function cell(row: Record<string, unknown>, key: string): string {
 
 <template>
   <div>
-    <div class="mb-6 flex items-center justify-between">
-      <h1 class="text-2xl font-extrabold text-slate-900">{{ title }}</h1>
-      <button class="adm-btn-primary" @click="startCreate"><Plus :size="15" /> New</button>
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="adm-page-title">{{ title }}</h1>
+        <p class="mt-1 text-sm text-slate-500">{{ rows.length }} {{ rows.length === 1 ? "entry" : "entries" }}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="relative">
+          <Search :size="15" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input v-model="q" type="search" placeholder="Search…" class="adm-input !w-60 !pl-10" />
+        </div>
+        <button class="adm-btn-primary" @click="startCreate"><Plus :size="15" /> New</button>
+      </div>
     </div>
 
     <!-- editor -->
-    <section v-if="editing" class="adm-card mb-6">
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="font-extrabold text-slate-900">{{ editing.id ? "Edit entry" : "New entry" }}</h2>
-        <button class="adm-btn-outline !px-2.5" @click="editing = null"><X :size="14" /></button>
+    <Teleport to="body">
+    <Transition name="adm-drawer">
+    <div v-if="editing" class="fixed inset-0 z-[60] flex justify-end">
+      <div class="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]" @click="editing = null" />
+      <section class="adm-drawer-panel relative flex h-full w-full max-w-2xl flex-col bg-white shadow-[-24px_0_60px_-20px_rgba(15,23,42,0.35)]">
+      <div class="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-6">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{{ title }}</p>
+          <h2 class="font-bold text-slate-900">{{ editing.id ? "Edit entry" : "New entry" }}</h2>
+        </div>
+        <button class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close" @click="editing = null"><X :size="18" /></button>
       </div>
-      <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="save">
+      <form class="grid flex-1 content-start gap-5 overflow-y-auto p-6 sm:grid-cols-2" @submit.prevent="save">
         <div
           v-for="field in fields.filter((f) => f.type !== 'hidden')"
           :key="field.key"
@@ -187,27 +212,31 @@ function cell(row: Record<string, unknown>, key: string): string {
         <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 sm:col-span-2">
           {{ error }}
         </p>
-        <div class="sm:col-span-2">
+        <div class="sticky bottom-0 -mx-6 -mb-6 mt-2 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-6 py-4 backdrop-blur sm:col-span-2">
+          <button type="button" class="adm-btn-outline" @click="editing = null">Cancel</button>
           <button type="submit" :disabled="saving" class="adm-btn-primary">
             <Loader2 v-if="saving" :size="14" class="animate-spin" />
             <Save v-else :size="14" />
-            Save
+            Save changes
           </button>
         </div>
       </form>
-    </section>
+      </section>
+    </div>
+    </Transition>
+    </Teleport>
 
     <!-- table -->
     <div class="adm-card overflow-x-auto !p-0">
       <table class="w-full min-w-[640px]">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-100">
           <tr>
             <th v-for="col in columns" :key="col.key" class="adm-th">{{ col.label }}</th>
             <th class="adm-th" />
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="row in rows" :key="String(row.id)" class="hover:bg-slate-50">
+          <tr v-for="row in filteredRows" :key="String(row.id)" class="transition-colors hover:bg-slate-50/70">
             <td v-for="col in columns" :key="col.key" class="adm-td max-w-sm">
               <span class="line-clamp-2">{{ cell(row, col.key) }}</span>
             </td>
@@ -220,11 +249,30 @@ function cell(row: Record<string, unknown>, key: string): string {
               </button>
             </td>
           </tr>
-          <tr v-if="!loading && rows.length === 0">
-            <td class="adm-td text-slate-400" :colspan="columns.length + 1">No entries yet.</td>
+          <tr v-if="!loading && filteredRows.length === 0">
+            <td class="adm-td text-slate-400" :colspan="columns.length + 1">{{ q ? "Nothing matches your search." : "No entries yet." }}</td>
           </tr>
         </tbody>
       </table>
     </div>
   </div>
 </template>
+
+<style>
+.adm-drawer-enter-active,
+.adm-drawer-leave-active {
+  transition: opacity 0.2s ease;
+}
+.adm-drawer-enter-active .adm-drawer-panel,
+.adm-drawer-leave-active .adm-drawer-panel {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.adm-drawer-enter-from,
+.adm-drawer-leave-to {
+  opacity: 0;
+}
+.adm-drawer-enter-from .adm-drawer-panel,
+.adm-drawer-leave-to .adm-drawer-panel {
+  transform: translateX(100%);
+}
+</style>

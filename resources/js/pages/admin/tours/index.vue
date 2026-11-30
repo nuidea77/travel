@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { statusPill } from "~/utils/admin-ui";
 import { Plus, Search, Trash2 } from "lucide-vue-next";
 import type { Paginated, Tour } from "~/types";
 import { adminError } from "~/composables/useAdmin";
@@ -36,7 +37,7 @@ async function remove(tour: Tour) {
 <template>
   <div>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-extrabold text-slate-900">Tours</h1>
+      <h1 class="adm-page-title">Tours</h1>
       <div class="flex items-center gap-2">
         <form class="relative" @submit.prevent="doSearch">
           <Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -48,7 +49,7 @@ async function remove(tour: Tour) {
 
     <div class="adm-card overflow-x-auto !p-0">
       <table class="w-full min-w-[760px]">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-100">
           <tr>
             <th class="adm-th">Title</th>
             <th class="adm-th">Type</th>
@@ -60,22 +61,27 @@ async function remove(tour: Tour) {
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="tour in tours?.data ?? []" :key="tour.id" class="hover:bg-slate-50">
+          <tr v-for="tour in tours?.data ?? []" :key="tour.id" class="transition-colors hover:bg-slate-50/70">
             <td class="adm-td">
-              <NuxtLink :to="`/admin/tours/${tour.id}`" class="font-bold text-primary-700 hover:underline">
-                {{ tour.title }}
+              <NuxtLink :to="`/admin/tours/${tour.id}`" class="group flex items-center gap-3.5">
+                <img
+                  :src="tour.image ?? '/images/hero.jpg'"
+                  alt=""
+                  class="h-11 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                  loading="lazy"
+                />
+                <span class="min-w-0">
+                  <span class="block truncate font-semibold text-slate-900 group-hover:text-primary-700">{{ tour.title }}</span>
+                  <span class="block truncate text-xs text-slate-400">/tours/{{ tour.slug }}</span>
+                </span>
               </NuxtLink>
-              <p class="text-xs text-slate-400">/tours/{{ tour.slug }}</p>
             </td>
-            <td class="adm-td capitalize">{{ tour.type }}</td>
+            <td class="adm-td"><span class="adm-pill" :class="tour.type === 'join' ? 'bg-primary-50 text-primary-700 ring-primary-200' : 'bg-slate-100 text-slate-600 ring-slate-200'">{{ tour.type === "join" ? "Join in" : "Private" }}</span></td>
             <td class="adm-td">{{ tour.duration_days }}</td>
-            <td class="adm-td">{{ Number(tour.price_from).toLocaleString() }}</td>
+            <td class="adm-td font-semibold tabular-nums">{{ Number(tour.price_from) > 0 ? "$" + Number(tour.price_from).toLocaleString() : "—" }}</td>
             <td class="adm-td">{{ (tour as any).departures_count ?? 0 }}</td>
             <td class="adm-td">
-              <span
-                class="rounded-full px-2.5 py-1 text-[11px] font-bold uppercase"
-                :class="tour.is_published ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
-              >
+              <span class="adm-pill" :class="statusPill(tour.is_published ? 'published' : 'draft')">
                 {{ tour.is_published ? "Published" : "Draft" }}
               </span>
             </td>

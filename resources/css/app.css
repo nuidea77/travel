@@ -127,30 +127,36 @@ body {
 /* ── admin panel primitives ───────────────────────────────── */
 @layer components {
   .adm-label {
-    @apply mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600;
+    @apply mb-1.5 block text-[12px] font-semibold text-slate-600;
   }
   .adm-input {
-    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-100;
   }
   .adm-card {
-    @apply rounded-xl border border-slate-200 bg-white p-5;
+    @apply rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)];
   }
   .adm-btn {
-    @apply inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-bold transition-colors disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
   .adm-btn-primary {
-    @apply adm-btn bg-primary-700 text-white hover:bg-primary-800;
+    @apply adm-btn bg-primary-600 text-white shadow-sm shadow-primary-600/30 hover:bg-primary-700;
   }
   .adm-btn-outline {
-    @apply adm-btn border border-slate-300 text-slate-700 hover:border-primary-700 hover:text-primary-700;
+    @apply adm-btn border border-slate-200 bg-white text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-300 hover:bg-slate-50;
   }
   .adm-btn-danger {
-    @apply adm-btn border border-primary-200 text-primary-700 hover:bg-primary-50;
+    @apply adm-btn border border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50;
   }
   .adm-th {
-    @apply px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500;
+    @apply bg-slate-50/80 px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500;
   }
   .adm-td {
-    @apply px-4 py-3 align-top text-sm text-slate-700;
+    @apply px-5 py-3.5 align-middle text-sm text-slate-700;
+  }
+  .adm-page-title {
+    @apply text-[26px] font-bold tracking-tight text-slate-900;
+  }
+  .adm-pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ring-1 ring-inset;
   }
 }

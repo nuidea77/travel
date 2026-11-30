@@ -77,7 +77,7 @@ async function save() {
 <template>
   <form @submit.prevent="save">
     <div class="mb-6 flex items-center justify-between">
-      <h1 class="text-2xl font-extrabold text-slate-900">Site settings</h1>
+      <h1 class="adm-page-title">Site settings</h1>
       <div class="flex items-center gap-2">
         <span v-if="saved" class="text-sm font-bold text-emerald-600">Saved ✓</span>
         <button type="submit" :disabled="saving" class="adm-btn-primary">
@@ -92,7 +92,7 @@ async function save() {
 
     <div class="grid gap-6 xl:grid-cols-2">
       <section class="adm-card">
-        <h2 class="mb-4 font-extrabold text-slate-900">Identity &amp; contacts</h2>
+        <h2 class="mb-4 font-bold text-slate-900">Identity &amp; contacts</h2>
         <div class="grid gap-4 sm:grid-cols-2">
           <div v-for="field in KNOWN_FIELDS" :key="field.key" :class="{ 'sm:col-span-2': field.type === 'textarea' }">
             <label class="adm-label">{{ field.label }}</label>
@@ -104,7 +104,7 @@ async function save() {
 
       <div class="space-y-6">
         <section class="adm-card">
-          <h2 class="mb-4 font-extrabold text-slate-900">Social links</h2>
+          <h2 class="mb-4 font-bold text-slate-900">Social links</h2>
           <div class="space-y-3">
             <div v-for="key in SOCIAL_KEYS" :key="key">
               <label class="adm-label capitalize">{{ key }}</label>
@@ -115,7 +115,7 @@ async function save() {
 
         <section class="adm-card">
           <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-extrabold text-slate-900">Homepage stats</h2>
+            <h2 class="font-bold text-slate-900">Homepage stats</h2>
             <button type="button" class="adm-btn-outline" @click="stats.push({ value: '', label: '' })">
               <Plus :size="13" /> Add
             </button>

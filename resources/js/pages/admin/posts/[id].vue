@@ -85,7 +85,7 @@ async function save() {
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <NuxtLink to="/admin/posts" class="adm-btn-outline !px-2.5"><ArrowLeft :size="15" /></NuxtLink>
-        <h1 class="text-2xl font-extrabold text-slate-900">{{ isNew ? "New post" : form.title || "Edit post" }}</h1>
+        <h1 class="adm-page-title">{{ isNew ? "New post" : form.title || "Edit post" }}</h1>
       </div>
       <div class="flex items-center gap-2">
         <span v-if="saved" class="text-sm font-bold text-emerald-600">Saved ✓</span>

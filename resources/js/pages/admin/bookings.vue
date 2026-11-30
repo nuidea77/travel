@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { avatarTint, initials, statusPill } from "~/utils/admin-ui";
 import { Trash2 } from "lucide-vue-next";
 import { formatDate } from "~/composables/useApi";
 import { adminError } from "~/composables/useAdmin";
@@ -51,7 +52,7 @@ async function remove(booking: BookingRow) {
 <template>
   <div>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-extrabold text-slate-900">Bookings</h1>
+      <h1 class="adm-page-title">Bookings</h1>
       <select v-model="status" class="adm-input !w-44" aria-label="Filter by status">
         <option value="">All statuses</option>
         <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
@@ -60,7 +61,7 @@ async function remove(booking: BookingRow) {
 
     <div class="adm-card overflow-x-auto !p-0">
       <table class="w-full min-w-[860px]">
-        <thead class="border-b border-slate-200 bg-slate-50">
+        <thead class="border-b border-slate-100">
           <tr>
             <th class="adm-th">Guest</th>
             <th class="adm-th">Tour</th>
@@ -72,12 +73,17 @@ async function remove(booking: BookingRow) {
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="b in bookings?.data ?? []" :key="b.id" class="hover:bg-slate-50">
+          <tr v-for="b in bookings?.data ?? []" :key="b.id" class="transition-colors hover:bg-slate-50/70">
             <td class="adm-td">
-              <p class="font-bold text-slate-900">{{ b.name }}</p>
+              <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold" :class="avatarTint(b.name)">{{ initials(b.name) }}</span>
+              <div>
+              <p class="font-semibold text-slate-900">{{ b.name }}</p>
               <p class="text-xs text-slate-500">{{ b.email }}</p>
               <p v-if="b.phone" class="text-xs text-slate-500">{{ b.phone }}</p>
               <p v-if="b.country" class="text-xs text-slate-400">{{ b.country }}</p>
+              </div>
+              </div>
             </td>
             <td class="adm-td">
               <p>{{ b.tour?.title ?? "General inquiry" }}</p>
@@ -94,7 +100,8 @@ async function remove(booking: BookingRow) {
             <td class="adm-td">
               <select
                 :value="b.status"
-                class="adm-input !w-32 !py-1.5"
+                class="adm-pill cursor-pointer appearance-none border-0 !pr-3 capitalize focus:outline-none focus:ring-2"
+                :class="statusPill(b.status)"
                 @change="setStatus(b, ($event.target as HTMLSelectElement).value)"
               >
                 <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
