@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Loader2, Plus, Save, Trash2 } from "lucide-vue-next";
+import { ArrowLeft, Crosshair, Loader2, Plus, Save, Trash2 } from "lucide-vue-next";
 import type { Tour } from "~/types";
 import { adminError } from "~/composables/useAdmin";
 
@@ -194,19 +194,27 @@ function addDay() {
   });
 }
 
-const mappedDays = computed(
-  () => form.itinerary_days.filter((d) => d.lat && d.lng).length,
-);
+// which day the next map click places
+const activeDayIndex = ref(0);
+const mapBlock = ref<HTMLElement | null>(null);
 
-// live data for the route-map preview below the itinerary editor
-const previewStops = computed(() =>
-  form.itinerary_days.map((d, i) => ({
-    day_number: i + 1,
-    title: d.title,
-    map_label: d.map_label,
-    lat: d.lat,
-    lng: d.lng,
-  })),
+function pickOnMap(index: number) {
+  activeDayIndex.value = index;
+  mapBlock.value?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function onMapSet({ index, lat, lng }: { index: number; lat: number; lng: number }) {
+  const day = form.itinerary_days[index];
+  if (!day) return;
+  day.lat = lat;
+  day.lng = lng;
+}
+
+watch(
+  () => form.itinerary_days.length,
+  (len) => {
+    if (activeDayIndex.value >= len) activeDayIndex.value = Math.max(0, len - 1);
+  },
 );
 </script>
 
@@ -248,9 +256,12 @@ const previewStops = computed(() =>
             </div>
             <div>
               <label class="adm-label">Image</label>
-              <select v-model="form.image" class="adm-input">
-                <option v-for="img in meta?.images ?? []" :key="img" :value="img">{{ img.replace("/images/", "").replace(".svg", "") }}</option>
-              </select>
+              <div class="flex items-center gap-2.5">
+                <select v-model="form.image" class="adm-input">
+                  <option v-for="img in meta?.images ?? []" :key="img" :value="img">{{ img.replace("/images/", "").replace(".svg", "") }}</option>
+                </select>
+                <img v-if="form.image" :src="form.image" alt="" class="h-10 w-16 shrink-0 rounded-md border border-slate-200 object-cover" />
+              </div>
             </div>
             <div><label class="adm-label">Duration (days) *</label><input v-model.number="form.duration_days" type="number" min="1" class="adm-input" /></div>
             <div><label class="adm-label">Price from (USD) *</label><input v-model.number="form.price_from" type="number" min="0" class="adm-input" /></div>
@@ -263,7 +274,7 @@ const previewStops = computed(() =>
           </div>
           <div class="mt-4">
             <label class="adm-label">Overview</label>
-            <textarea v-model="form.overview" rows="5" class="adm-input" />
+            <AdminRichEditor v-model="form.overview" />
           </div>
         </section>
 
@@ -302,12 +313,29 @@ const previewStops = computed(() =>
             <h2 class="font-extrabold text-slate-900">Itinerary ({{ form.itinerary_days.length }} days)</h2>
             <button type="button" class="adm-btn-outline" @click="addDay"><Plus :size="13" /> Add day</button>
           </div>
-          <div v-for="(day, i) in form.itinerary_days" :key="i" class="mb-3 rounded-lg border border-slate-200 p-3">
+          <div
+            v-for="(day, i) in form.itinerary_days"
+            :key="i"
+            class="mb-3 rounded-lg border p-3 transition-colors"
+            :class="i === activeDayIndex ? 'border-primary-400 bg-primary-50/40' : 'border-slate-200'"
+          >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-extrabold uppercase text-primary-700">Day {{ i + 1 }}</span>
-              <button type="button" class="adm-btn-danger !px-2.5" @click="form.itinerary_days.splice(i, 1)">
-                <Trash2 :size="14" />
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="adm-btn-outline !px-2.5"
+                  :class="{ '!border-primary-500 !text-primary-700': i === activeDayIndex }"
+                  :title="day.lat ? 'Move this stop on the map' : 'Place this stop on the map'"
+                  @click="pickOnMap(i)"
+                >
+                  <Crosshair :size="14" />
+                  <span class="hidden sm:inline">{{ day.lat ? "On map" : "Set on map" }}</span>
+                </button>
+                <button type="button" class="adm-btn-danger !px-2.5" @click="form.itinerary_days.splice(i, 1)">
+                  <Trash2 :size="14" />
+                </button>
+              </div>
             </div>
             <div class="space-y-2">
               <input v-model="day.title" placeholder="Day title" class="adm-input" />
@@ -319,18 +347,37 @@ const previewStops = computed(() =>
               </div>
               <div class="grid gap-2 sm:grid-cols-3">
                 <input v-model="day.map_label" placeholder="Map label (short place name)" class="adm-input" />
-                <input v-model="day.lat" type="number" step="any" placeholder="Latitude (e.g. 46.79)" class="adm-input" />
-                <input v-model="day.lng" type="number" step="any" placeholder="Longitude (e.g. 101.96)" class="adm-input" />
+                <p class="flex items-center rounded-lg bg-slate-50 px-3 text-xs font-semibold text-slate-500 sm:col-span-2">
+                  <template v-if="day.lat && day.lng">
+                    📍 {{ Number(day.lat).toFixed(4) }}, {{ Number(day.lng).toFixed(4) }}
+                    <button type="button" class="ml-auto font-bold text-red-500 hover:underline" @click="day.lat = null; day.lng = null">
+                      Clear
+                    </button>
+                  </template>
+                  <template v-else>No location yet — press "Set on map", then click the map below.</template>
+                </p>
               </div>
             </div>
           </div>
 
-          <div v-if="mappedDays >= 2" class="mt-4">
-            <p class="adm-label">Route map preview (from the coordinates above)</p>
-            <TourRouteMap :stops="previewStops" />
+          <div ref="mapBlock" class="mt-5">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p class="adm-label !mb-0">Route map — click to place <b>Day {{ activeDayIndex + 1 }}</b>, drag pins to adjust</p>
+              <select v-model.number="activeDayIndex" class="adm-input !w-44 !py-1.5 text-xs">
+                <option v-for="(day, i) in form.itinerary_days" :key="i" :value="i">
+                  Day {{ i + 1 }} — {{ (day.map_label || day.title || "untitled").slice(0, 22) }}
+                </option>
+              </select>
+            </div>
+            <AdminRouteMapEditor
+              v-if="form.itinerary_days.length > 0"
+              v-model:active-index="activeDayIndex"
+              :days="form.itinerary_days"
+              @set="onMapSet"
+            />
           </div>
-          <p v-else class="mt-3 text-xs text-slate-400">
-            Add latitude/longitude to at least two days to get the route map on the tour page.
+          <p class="mt-2 text-xs text-slate-400">
+            Two or more placed days give the tour page its route map.
           </p>
         </section>
 

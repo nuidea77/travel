@@ -32,11 +32,11 @@ const REGIONS = ["South", "Central", "North", "West", "East"].map((r) => ({
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'slug', label: 'Slug', type: 'text', required: true },
       { key: 'region', label: 'Region', type: 'select', options: REGIONS, default: 'Central' },
-      { key: 'image', label: 'Image', type: 'image', options: imageOptions, default: '/images/hero-steppe.svg' },
-      { key: 'lat', label: 'Latitude (map)', type: 'number' },
-      { key: 'lng', label: 'Longitude (map)', type: 'number' },
+      { key: 'image', label: 'Image', type: 'image', options: imageOptions, default: '/images/hero.jpg' },
       { key: 'sort_order', label: 'Sort order', type: 'number', default: 0 },
-      { key: 'description', label: 'Description', type: 'textarea', rows: 2 },
+      { key: 'lat', label: 'Location — click the map to place the pin', type: 'map', lngKey: 'lng', full: true },
+      { key: 'lng', label: '', type: 'hidden' },
+      { key: 'description', label: 'Description', type: 'textarea', rows: 3 },
     ]"
   />
 </template>

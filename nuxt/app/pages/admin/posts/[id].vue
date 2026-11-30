@@ -108,8 +108,8 @@ async function save() {
         </div>
         <div><label class="adm-label">Excerpt *</label><textarea v-model="form.excerpt" rows="2" required class="adm-input" /></div>
         <div>
-          <label class="adm-label">Body (HTML) *</label>
-          <textarea v-model="form.body" rows="18" required class="adm-input font-mono !text-xs" />
+          <label class="adm-label">Body *</label>
+          <AdminRichEditor v-model="form.body" />
         </div>
       </section>
 
@@ -128,6 +128,7 @@ async function save() {
                 {{ img.replace("/images/", "").replace(".svg", "") }}
               </option>
             </select>
+            <img v-if="form.image" :src="form.image" alt="" class="mt-2 h-24 w-full rounded-lg border border-slate-200 object-cover" />
           </div>
           <div><label class="adm-label">Author</label><input v-model="form.author" class="adm-input" /></div>
           <div class="grid grid-cols-2 gap-3">

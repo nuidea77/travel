@@ -2,7 +2,17 @@
 import { Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-vue-next";
 import { adminError } from "~/composables/useAdmin";
 
-type FieldType = "text" | "textarea" | "number" | "select" | "checkbox" | "date" | "image";
+type FieldType =
+  | "text"
+  | "textarea"
+  | "richtext"
+  | "number"
+  | "select"
+  | "checkbox"
+  | "date"
+  | "image"
+  | "map"
+  | "hidden";
 
 export type CrudField = {
   key: string;
@@ -13,6 +23,8 @@ export type CrudField = {
   rows?: number;
   full?: boolean;
   default?: unknown;
+  /** for type "map": the key that stores the longitude next to `key` (latitude) */
+  lngKey?: string;
 };
 
 const props = defineProps<{
@@ -24,21 +36,19 @@ const props = defineProps<{
   display?: (row: Record<string, unknown>, key: string) => string;
 }>();
 
-const rows = ref<Record<string, unknown>[]>([]);
-const loading = ref(true);
 const editing = ref<Record<string, unknown> | null>(null);
 const saving = ref(false);
 const error = ref<string | null>(null);
 
-async function load() {
-  loading.value = true;
-  rows.value = await adminFetch<Record<string, unknown>[]>(props.endpoint);
-  loading.value = false;
-}
-await useAsyncData(`crud-${props.endpoint}`, async () => {
-  await load();
-  return true;
-});
+// useAsyncData owns the rows so the server-fetched list survives hydration
+const {
+  data: rowsData,
+  pending: loading,
+  refresh: load,
+} = await useAsyncData(`crud-${props.endpoint}`, () =>
+  adminFetch<Record<string, unknown>[]>(props.endpoint),
+);
+const rows = computed(() => rowsData.value ?? []);
 
 function blank(): Record<string, unknown> {
   const row: Record<string, unknown> = {};
@@ -120,7 +130,11 @@ function cell(row: Record<string, unknown>, key: string): string {
         <button class="adm-btn-outline !px-2.5" @click="editing = null"><X :size="14" /></button>
       </div>
       <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="save">
-        <div v-for="field in fields" :key="field.key" :class="{ 'sm:col-span-2': field.full || field.type === 'textarea' }">
+        <div
+          v-for="field in fields.filter((f) => f.type !== 'hidden')"
+          :key="field.key"
+          :class="{ 'sm:col-span-2': field.full || ['textarea', 'richtext', 'map'].includes(field.type) }"
+        >
           <label v-if="field.type !== 'checkbox'" class="adm-label">
             {{ field.label }}{{ field.required ? " *" : "" }}
           </label>
@@ -131,7 +145,29 @@ function cell(row: Record<string, unknown>, key: string): string {
             :required="field.required"
             class="adm-input"
           />
-          <select v-else-if="field.type === 'select' || field.type === 'image'" v-model="(editing as any)[field.key]" class="adm-input">
+          <AdminRichEditor
+            v-else-if="field.type === 'richtext'"
+            v-model="(editing as any)[field.key]"
+          />
+          <AdminMapPicker
+            v-else-if="field.type === 'map'"
+            v-model:lat="(editing as any)[field.key]"
+            v-model:lng="(editing as any)[field.lngKey ?? 'lng']"
+          />
+          <div v-else-if="field.type === 'image'" class="flex items-center gap-3">
+            <select v-model="(editing as any)[field.key]" class="adm-input">
+              <option v-for="opt in field.options ?? []" :key="String(opt.value)" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+            <img
+              v-if="(editing as any)[field.key]"
+              :src="String((editing as any)[field.key])"
+              alt=""
+              class="h-12 w-20 shrink-0 rounded-lg border border-slate-200 object-cover"
+            />
+          </div>
+          <select v-else-if="field.type === 'select'" v-model="(editing as any)[field.key]" class="adm-input">
             <option v-for="opt in field.options ?? []" :key="String(opt.value)" :value="opt.value">
               {{ opt.label }}
             </option>

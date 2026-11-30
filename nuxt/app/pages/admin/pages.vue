@@ -26,8 +26,8 @@ const imageOptions = computed(() =>
       { key: 'title', label: 'Title', type: 'text', required: true },
       { key: 'slug', label: 'Slug', type: 'text', required: true },
       { key: 'subtitle', label: 'Subtitle', type: 'text', full: true },
-      { key: 'image', label: 'Image', type: 'image', options: imageOptions, default: '/images/hero-steppe.svg' },
-      { key: 'body', label: 'Body (HTML)', type: 'textarea', rows: 14, required: true },
+      { key: 'image', label: 'Image', type: 'image', options: imageOptions, default: '/images/hero.jpg' },
+      { key: 'body', label: 'Body', type: 'richtext', required: true },
     ]"
   />
 </template>
