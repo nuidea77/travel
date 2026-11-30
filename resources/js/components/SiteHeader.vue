@@ -179,7 +179,7 @@ watch(open, (value) => {
           <MessageCircle :size="18" />
         </a>
         <button
-          class="flex h-11 w-11 items-center justify-center rounded-full border transition-colors"
+          class="flex h-11 w-11 items-center justify-center rounded-full border transition-colors lg:hidden"
           :class="scrolled ? 'border-slate-200 text-slate-800 hover:bg-slate-100' : 'border-white/30 text-white hover:bg-white/15'"
           aria-label="Open menu"
           :aria-expanded="open"
