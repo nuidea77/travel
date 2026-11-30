@@ -20,4 +20,8 @@ app.component(
   }),
 );
 
+// Vue manages description/canonical from here on; drop the server copies
+// so the live DOM never carries duplicates.
+document.querySelectorAll("[data-ssr]").forEach((el) => el.remove());
+
 router.isReady().then(() => app.mount("#app"));

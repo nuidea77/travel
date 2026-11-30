@@ -22,6 +22,16 @@ useSeoMeta({
 });
 
 const route = useRoute();
+
+// one canonical URL per page (query strings like filters are not separate pages)
+const noindex = computed(() => route.path.startsWith("/admin") || !!route.meta.noindex);
+useHead({
+  link: () =>
+    noindex.value
+      ? []
+      : [{ rel: "canonical", href: `${location.origin}${route.path === "/" ? "/" : route.path.replace(/\/$/, "")}` }],
+  meta: () => (noindex.value ? [{ name: "robots", content: "noindex, nofollow" }] : []),
+});
 const layout = computed(() => (route.meta.layout as string | undefined) ?? "default");
 </script>
 

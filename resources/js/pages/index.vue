@@ -13,6 +13,12 @@ import { socialPaths } from "~/utils/social-icons";
 
 const settings = useSettings();
 
+useSeoMeta({
+  title: () => settings.value.hero_title || "",
+  description: () =>
+    `${settings.value.tagline}. Small-group departures and tailor-made private journeys run by a local team since ${settings.value.founded_year}.`,
+});
+
 const { data: home } = await useAsyncData("home", () => getHome());
 
 // hero destinations for the mosaic: hand-picked photogenic places first,

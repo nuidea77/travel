@@ -33,7 +33,7 @@ export const router = createRouter({
     { path: "/admin/users", component: () => import("~/pages/admin/users.vue"), meta: admin },
     { path: "/admin/profile", component: () => import("~/pages/admin/profile.vue"), meta: admin },
 
-    { path: "/:pathMatch(.*)*", component: () => import("~/pages/not-found.vue") },
+    { path: "/:pathMatch(.*)*", component: () => import("~/pages/not-found.vue"), meta: { noindex: true } },
   ],
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition;
