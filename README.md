@@ -89,6 +89,47 @@ hot-reload хийнэ. Бүх контент админ панелээс уди�
 утас, имэйл, сошиал холбоос, нүүрний гарчиг/зургийг **Settings** хэсгээс
 солино.
 
+## Deploying to an Ubuntu server
+
+Tested on Ubuntu 24.04 (22.04 works too). You need a fresh server with
+root/sudo access and a domain whose A record (and `www`) points at it.
+
+**1. First-time setup** — one command on the server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nuidea77/travel/claude/ijilhen-buren-dynamic-website-jzy171/deploy/server-setup.sh -o server-setup.sh
+sudo bash server-setup.sh mmongolia.com you@example.com
+```
+
+It installs nginx, PHP 8.3-FPM (+ opcache), MySQL, Node 22 and Composer;
+creates the `mmongolia` database with a random password; clones the code
+to `/var/www/mmongolia`; writes a production `.env` (`APP_DEBUG=false`,
+https `APP_URL`); builds the frontend, migrates and seeds the content;
+configures nginx (`deploy/nginx.conf`), a Let's Encrypt certificate with
+auto-renewal and the firewall; and prints the admin login it generated
+(also stored in `/root/.mmongolia-credentials`, root-only).
+
+DNS not pointing at the server yet? Run with `SKIP_SSL=1` and later:
+`sudo certbot --nginx -d mmongolia.com -d www.mmongolia.com --redirect`,
+then set `APP_URL=https://…` in `.env` and redeploy.
+
+The repository is private? Clone it yourself to `/var/www/mmongolia`
+first (deploy key or token); the script then reuses that checkout.
+
+**2. Every update** after you push:
+
+```bash
+cd /var/www/mmongolia && sudo bash deploy/deploy.sh
+```
+
+It pulls the branch, installs dependencies without dev packages, builds
+the frontend, runs migrations and rebuilds Laravel's caches inside a
+short maintenance window, then reloads PHP.
+
+Useful paths: app `/var/www/mmongolia`, logs
+`storage/logs/laravel-*.log` and `/var/log/nginx/`, nginx site
+`/etc/nginx/sites-available/mmongolia`.
+
 ## Going to production — security checklist
 
 Set these before the site goes live:
