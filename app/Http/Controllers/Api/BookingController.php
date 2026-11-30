@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
 {
@@ -13,7 +14,10 @@ class BookingController extends Controller
     {
         $data = $request->validate([
             'tour_id' => ['nullable', 'integer', 'exists:tours,id'],
-            'departure_id' => ['nullable', 'integer', 'exists:departures,id'],
+            'departure_id' => [
+                'nullable', 'integer',
+                Rule::exists('departures', 'id')->where(fn ($q) => $q->where('tour_id', $request->integer('tour_id'))),
+            ],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190'],
             'phone' => ['nullable', 'string', 'max:60'],

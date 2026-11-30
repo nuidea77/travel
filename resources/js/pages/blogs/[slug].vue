@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHtml } from "~/utils/safe";
 import { CalendarDays, Clock3, User } from "lucide-vue-next";
 import { formatDate, getPost } from "~/composables/useApi";
 
@@ -57,7 +58,7 @@ useSeoMeta({
         <div class="mx-auto max-w-3xl">
           <p class="text-lg font-medium leading-relaxed text-slate-700">{{ post.excerpt }}</p>
           <!-- Article bodies are trusted content authored in our own admin panel. -->
-          <div class="prose-site mt-8" v-html="post.body" />
+          <div class="prose-site mt-8" v-html="safeHtml(post.body)" />
           <div class="mt-12 rounded-2xl bg-blush p-7 text-center">
             <h2 class="text-xl font-extrabold text-slate-900">Ready to see it for yourself?</h2>
             <p class="mt-1 text-sm text-slate-600">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHtml } from "~/utils/safe";
 import { getPage, useSettings } from "~/composables/useApi";
 
 const settings = useSettings();
@@ -21,7 +22,7 @@ useSeoMeta({
     <section class="section !pt-12">
       <div class="container-site grid gap-12 lg:grid-cols-[1fr_320px]">
         <!-- Page bodies are trusted content authored in our own admin panel. -->
-        <div class="prose-site max-w-3xl" v-html="page.body" />
+        <div class="prose-site max-w-3xl" v-html="safeHtml(page.body)" />
         <aside class="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <div v-if="settings.stats.length > 0" class="rounded-2xl bg-blush p-6">
             <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">At a glance</h2>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeUrl } from "~/utils/safe";
 import { socialPaths } from "~/utils/social-icons";
 
 const settings = useSettings();
@@ -95,7 +96,7 @@ const year = new Date().getFullYear();
         <a
           v-for="(url, key) in settings.socials"
           :key="key"
-          :href="url"
+          :href="safeUrl(url)"
           target="_blank"
           rel="noreferrer"
           :aria-label="String(key)"

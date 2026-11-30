@@ -30,7 +30,7 @@ abstract class SimpleCrudController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $row = $this->model::create($request->validate($this->rules($request)));
+        $row = $this->model::create($this->prepare($request->validate($this->rules($request))));
 
         return response()->json($row, 201);
     }
@@ -38,7 +38,7 @@ abstract class SimpleCrudController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $row = $this->model::findOrFail($id);
-        $row->update($request->validate($this->rules($request, $id)));
+        $row->update($this->prepare($request->validate($this->rules($request, $id))));
 
         return response()->json($row);
     }
@@ -48,5 +48,11 @@ abstract class SimpleCrudController extends Controller
         $this->model::findOrFail($id)->delete();
 
         return response()->json(['message' => 'Deleted.']);
+    }
+
+    /** Last chance to normalise validated input before it is stored. */
+    protected function prepare(array $data): array
+    {
+        return $data;
     }
 }

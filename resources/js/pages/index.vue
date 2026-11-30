@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeUrl } from "~/utils/safe";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -72,7 +73,7 @@ const heroBlurbs = computed(() => [
     <!-- ── Hero ─────────────────────────────────────────────── -->
     <section class="relative isolate flex min-h-[92vh] flex-col overflow-hidden bg-ink">
       <img
-        :src="settings.hero_image || '/images/hero.jpg'"
+        :src="safeUrl(settings.hero_image, '/images/hero.jpg')"
         alt="Mongolian landscape"
         class="absolute inset-0 h-full w-full object-cover"
       />
@@ -110,7 +111,7 @@ const heroBlurbs = computed(() => [
           <a
             v-for="(url, key) in settings.socials"
             :key="key"
-            :href="url"
+            :href="safeUrl(url)"
             target="_blank"
             rel="noreferrer"
             :aria-label="String(key)"

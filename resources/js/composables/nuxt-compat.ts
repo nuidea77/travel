@@ -43,7 +43,8 @@ export function useCookie<T = string | null>(
         document.cookie = `${name}=; Max-Age=0; path=/`;
       } else {
         const maxAge = opts.maxAge ?? 60 * 60 * 24 * 14;
-        document.cookie = `${name}=${encodeURIComponent(String(value))}; Max-Age=${maxAge}; path=/; SameSite=${opts.sameSite ?? "Lax"}`;
+        const secure = location.protocol === "https:" ? "; Secure" : "";
+        document.cookie = `${name}=${encodeURIComponent(String(value))}; Max-Age=${maxAge}; path=/; SameSite=${opts.sameSite ?? "Strict"}${secure}`;
       }
     });
     cookieRefs.set(name, state);

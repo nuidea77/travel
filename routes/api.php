@@ -43,8 +43,8 @@ Route::get('/post-categories', [PostController::class, 'categories']);
 Route::get('/testimonials', [TestimonialController::class, 'index']);
 Route::get('/pages/{page}', [PageController::class, 'show']);
 
-Route::post('/bookings', [BookingController::class, 'store']);
-Route::post('/contact', [ContactController::class, 'store']);
+Route::post('/bookings', [BookingController::class, 'store'])->middleware('throttle:6,1');
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:6,1');
 
 /* ── Admin API (own panel; bearer-token auth) ────────────────── */
 

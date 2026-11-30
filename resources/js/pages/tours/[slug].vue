@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHtml } from "~/utils/safe";
 import {
   BedDouble,
   Bus,
@@ -129,7 +130,7 @@ function formatRange(start: string, end: string) {
         <!-- overview -->
         <section id="overview" class="scroll-mt-32">
           <!-- overviews written in the admin editor are HTML; imported ones are plain text -->
-          <div v-if="/<[a-z][^>]*>/i.test(tour.overview ?? '')" class="prose-site" v-html="tour.overview" />
+          <div v-if="/<[a-z][^>]*>/i.test(tour.overview ?? '')" class="prose-site" v-html="safeHtml(tour.overview)" />
           <div v-else class="prose-site whitespace-pre-line">{{ tour.overview }}</div>
           <div v-if="tour.highlights" class="mt-6 rounded-xl bg-blush p-6">
             <h2 class="text-lg font-extrabold text-slate-900">What we expect</h2>

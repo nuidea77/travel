@@ -67,7 +67,7 @@ class TourController extends Controller
             'itineraryDays',
             'prices',
             'departures' => fn ($q) => $q->whereDate('start_date', '>=', now())->limit(10),
-            'testimonials' => fn ($q) => $q->latest('travelled_at')->limit(6),
+            'testimonials' => fn ($q) => $q->where('is_published', true)->latest('travelled_at')->limit(6),
         ]);
 
         $related = Tour::where('is_published', true)

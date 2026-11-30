@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Post;
 use Illuminate\Http\JsonResponse;
+use App\Support\HtmlSanitizer;
 use Illuminate\Http\Request;
 
 class PostAdminController extends Controller
@@ -27,14 +28,14 @@ class PostAdminController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $post = Post::create($this->validated($request));
+        $post = Post::create($this->clean($this->validated($request)));
 
         return response()->json($post, 201);
     }
 
     public function update(Request $request, Post $post): JsonResponse
     {
-        $post->update($this->validated($request, $post->id));
+        $post->update($this->clean($this->validated($request, $post->id)));
 
         return response()->json($post->fresh('category:id,name'));
     }
@@ -44,6 +45,13 @@ class PostAdminController extends Controller
         $post->delete();
 
         return response()->json(['message' => 'Post deleted.']);
+    }
+
+    private function clean(array $data): array
+    {
+        $data['body'] = HtmlSanitizer::clean($data['body'] ?? null);
+
+        return $data;
     }
 
     private function validated(Request $request, ?int $ignoreId = null): array

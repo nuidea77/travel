@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Models\Page;
+use App\Support\HtmlSanitizer;
 use Illuminate\Http\Request;
 
 class PageAdminController extends SimpleCrudController
@@ -18,5 +19,12 @@ class PageAdminController extends SimpleCrudController
             'body' => ['required', 'string'],
             'image' => ['nullable', 'string', 'max:190'],
         ];
+    }
+
+    protected function prepare(array $data): array
+    {
+        $data['body'] = HtmlSanitizer::clean($data['body'] ?? null);
+
+        return $data;
     }
 }

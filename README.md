@@ -89,6 +89,29 @@ hot-reload хийнэ. Бүх контент админ панелээс уди�
 утас, имэйл, сошиал холбоос, нүүрний гарчиг/зургийг **Settings** хэсгээс
 солино.
 
+## Going to production — security checklist
+
+Set these before the site goes live:
+
+- `.env`: `APP_ENV=production`, `APP_DEBUG=false`, real `APP_URL` (https).
+  Debug mode on a public server leaks stack traces and config.
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` before seeding — the seeder
+  refuses the default `password` when `APP_ENV=production`. Change the
+  password again from **My profile** after the first sign-in.
+- Serve over **HTTPS** (Strict-Transport-Security and Secure cookies switch
+  on automatically for https requests).
+- `npm run build` and `php artisan config:cache route:cache` on deploy.
+- Run `composer audit` and `npm audit --omit=dev` from time to time.
+
+Built-in protections: rate limits on admin login (10/min) and the public
+booking / contact forms (6/min); admin sessions expire after 14 days and
+end on sign-out or password reset; rich text from the admin is cleaned
+by an allow-list on save and again with DOMPurify before rendering;
+links from settings are restricted to http(s)/mailto/tel; CORS is limited
+to `APP_URL` (+ `CORS_ALLOWED_ORIGINS`); every response carries
+`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and
+`Permissions-Policy` headers.
+
 ## Content & branding
 
 - Site identity (name, tagline, phones, email, address, socials, homepage

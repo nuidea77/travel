@@ -14,7 +14,9 @@ class AuthenticateAdminToken
         $token = $request->bearerToken();
 
         $user = $token
-            ? User::where('api_token', hash('sha256', $token))->first()
+            ? User::where('api_token', hash('sha256', $token))
+                ->where(fn ($q) => $q->whereNull('api_token_expires_at')->orWhere('api_token_expires_at', '>', now()))
+                ->first()
             : null;
 
         if (! $user) {

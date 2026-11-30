@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tour;
 use Illuminate\Http\JsonResponse;
+use App\Support\HtmlSanitizer;
 use Illuminate\Http\Request;
 
 class TourAdminController extends Controller
@@ -114,7 +115,10 @@ class TourAdminController extends Controller
         return [
             'attributes' => collect($validated)->except([
                 'categories', 'destinations', 'itinerary_days', 'prices', 'departures',
-            ])->all(),
+            ])->when(
+                array_key_exists('overview', $validated),
+                fn ($c) => $c->put('overview', HtmlSanitizer::clean($validated['overview'])),
+            )->all(),
             'categories' => $validated['categories'] ?? null,
             'destinations' => $validated['destinations'] ?? null,
             'itinerary_days' => $validated['itinerary_days'] ?? null,

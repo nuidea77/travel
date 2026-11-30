@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHtml } from "~/utils/safe";
 import { MapPin } from "lucide-vue-next";
 import { getHome, getPage } from "~/composables/useApi";
 
@@ -22,7 +23,7 @@ useSeoMeta({
     <section class="section !pt-12">
       <div class="container-site">
         <!-- Page bodies are trusted content authored in our own admin panel. -->
-        <div class="prose-site mx-auto max-w-3xl" v-html="page.body" />
+        <div class="prose-site mx-auto max-w-3xl" v-html="safeHtml(page.body)" />
       </div>
     </section>
 
