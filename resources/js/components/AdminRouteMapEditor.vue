@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
+import { formatDays } from "~/utils/day-ranges";
 
 type Day = {
+  day_number?: number;
+  span?: number;
   title: string;
   map_label: string;
   lat: string | number | null;
@@ -42,32 +45,57 @@ function setDay(index: number, lat: number, lng: number) {
   }
 }
 
+// every day a row covers, counting multi-day rows ("Number of days")
+const dayNumbers = computed(() => {
+  let n = 1;
+  return props.days.map((d) => {
+    const span = Math.max(1, Number(d.span) || 1);
+    const out = Array.from({ length: span }, (_, k) => n + k);
+    n += span;
+    return out;
+  });
+});
+
 function render() {
   if (!map || !L || !layer) return;
   layer.clearLayers();
 
   const line: [number, number][] = [];
+  // days at the same spot share one pin ("3–4"), so no number hides
+  // under another; dragging it moves all of those days together
+  const pins: { pos: [number, number]; indexes: number[] }[] = [];
   props.days.forEach((day, i) => {
     const pos = coords(day);
     if (!pos) return;
     line.push(pos);
-    const isActive = i === props.activeIndex;
-    const m = L!.marker(pos, {
+    const same = pins.find((p) => Math.abs(p.pos[0] - pos[0]) < 0.01 && Math.abs(p.pos[1] - pos[1]) < 0.01);
+    if (same) same.indexes.push(i);
+    else pins.push({ pos, indexes: [i] });
+  });
+
+  for (const pin of pins) {
+    const isActive = pin.indexes.includes(props.activeIndex);
+    const text = formatDays(pin.indexes.flatMap((i) => dayNumbers.value[i] ?? [i + 1]));
+    const width = text.length > 2 ? Math.max(28, text.length * 7 + 12) : 28;
+    const first = props.days[pin.indexes[0]!]!;
+    const m = L!.marker(pin.pos, {
       draggable: true,
       icon: L!.divIcon({
         className: "",
-        html: `<div class="trm-marker${isActive ? " trm-marker--active" : ""}">${i + 1}</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
+        html: `<div class="trm-marker${text.length > 2 ? " trm-marker--wide" : ""}${isActive ? " trm-marker--active" : ""}">${text}</div>`,
+        iconSize: [width, 28],
+        iconAnchor: [width / 2, 14],
       }),
     }).addTo(layer!);
-    m.bindTooltip(day.map_label || day.title || `Day ${i + 1}`, { direction: "top", offset: [0, -12] });
-    m.on("click", () => emit("update:activeIndex", i));
+    m.bindTooltip(first.map_label || first.title || `Day ${pin.indexes[0]! + 1}`, { direction: "top", offset: [0, -12] });
+    m.on("click", () => emit("update:activeIndex", pin.indexes[0]!));
     m.on("dragend", () => {
       const p = m.getLatLng();
-      emit("set", { index: i, lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)) });
+      for (const index of pin.indexes) {
+        emit("set", { index, lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)) });
+      }
     });
-  });
+  }
 
   if (line.length > 1) {
     L.polyline(line, { color: "#14436b", weight: 2.5, opacity: 0.7, dashArray: "1 6" }).addTo(layer);
@@ -99,7 +127,7 @@ onMounted(async () => {
 });
 
 watch(
-  () => [props.activeIndex, props.days.map((d) => `${d.lat}|${d.lng}|${d.map_label}`).join(";")],
+  () => [props.activeIndex, props.days.map((d) => `${d.lat}|${d.lng}|${d.map_label}|${d.span ?? 1}`).join(";")],
   () => render(),
 );
 

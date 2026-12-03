@@ -170,7 +170,7 @@ class Seo
         if ($days->isNotEmpty()) {
             $html .= '<h2>Itinerary</h2><ol>';
             foreach ($days as $day) {
-                $html .= '<li><strong>Day '.$day->day_number.': '.e($day->title).'</strong> '.e(Str::limit(strip_tags((string) $day->description), 220)).'</li>';
+                $html .= '<li><strong>Day '.$day->day_number.': '.e($day->title).'</strong> '.e(Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', (string) $day->description)))), 220)).'</li>';
             }
             $html .= '</ol>';
         }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Crosshair, Loader2, MapPin, Plus, Save, Trash2 } from "lucide-vue-next";
+import { ArrowLeft, Crosshair, History, Loader2, MapPin, Plus, Save, Trash2, X } from "lucide-vue-next";
 import type { Tour } from "~/types";
 import { adminError } from "~/composables/useAdmin";
 
@@ -19,6 +19,8 @@ type MetaOptions = {
 const { data: meta } = await useAsyncData("admin-meta-options", () => adminFetch<MetaOptions>("/meta"));
 
 type Day = {
+  uid: string; // stable key for the editor only, never sent to the server
+  span: number; // how many days this row covers (Days 3–6 at one place = 4)
   day_number: number;
   title: string;
   description: string;
@@ -30,8 +32,11 @@ type Day = {
   lng: string | number | null;
 };
 type Price = { min_people: number; max_people: number; price: number };
-type Departure = { start_date: string; end_date: string; price: number | null; seats_total: number; seats_left: number; status: string };
+type Departure = { id?: number | null; start_date: string; end_date: string; price: number | null; seats_total: number; seats_left: number; status: string };
 type GoodToKnow = { title: string; body: string };
+
+let uidSeq = 0;
+const newUid = () => `d${Date.now().toString(36)}${(uidSeq++).toString(36)}`;
 
 const form = reactive({
   title: "",
@@ -82,7 +87,10 @@ if (!isNew.value) {
     includedText: (tour.included ?? []).join("\n"),
     excludedText: (tour.excluded ?? []).join("\n"),
     good_to_know: tour.good_to_know ?? [],
-    itinerary_days: (tour.itinerary_days ?? []).map((d) => ({
+    itinerary_days: (tour.itinerary_days ?? []).map((d, i, all) => ({
+      uid: newUid(),
+      // a jump in numbering (day 3, next row day 7) means this row covers 3–6
+      span: Math.max(1, (all[i + 1]?.day_number ?? Math.max(tour.duration_days, d.day_number) + 1) - d.day_number),
       day_number: d.day_number,
       title: d.title,
       description: d.description,
@@ -99,6 +107,7 @@ if (!isNew.value) {
       price: Number(p.price),
     })),
     departures: (tour.departures ?? []).map((d) => ({
+      id: (d as any).id ?? null,
       start_date: d.start_date.slice(0, 10),
       end_date: d.end_date.slice(0, 10),
       price: d.price === null ? null : Number(d.price),
@@ -108,6 +117,104 @@ if (!isNew.value) {
     })),
   });
 }
+
+/* ── auto draft ────────────────────────────────────────────
+ * Every change is kept in this browser (localStorage) a moment after you
+ * type. If the page is closed, the session ends, the connection drops or
+ * a save fails, the work is not lost: opening the tour again offers to
+ * restore the draft. A successful save clears it. */
+const DRAFT_KEY = computed(() => `mm-tour-draft:${isNew.value ? "new" : id.value}`);
+// uids are regenerated on every load, so they are left out of comparisons
+const stable = (value: unknown) => JSON.stringify(value, (k, v) => (k === "uid" ? undefined : v));
+const snapshot = () => stable(form);
+let savedSnapshot = snapshot();
+const dirty = ref(false);
+const draft = ref<{ at: number; form: typeof form } | null>(null);
+
+function readDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY.value);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.form ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft() {
+  try {
+    localStorage.setItem(DRAFT_KEY.value, JSON.stringify({ at: Date.now(), form }));
+  } catch {
+    /* storage full or blocked: nothing else to do */
+  }
+}
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY.value);
+  } catch {
+    /* ignore */
+  }
+}
+
+onMounted(() => {
+  const found = readDraft();
+  // only offer it when it actually differs from what the server has
+  if (found && stable(found.form) !== savedSnapshot) draft.value = found;
+  else if (found) clearDraft();
+});
+
+function restoreDraft() {
+  if (!draft.value) return;
+  const f = draft.value.form as any;
+  for (const d of f.itinerary_days ?? []) d.uid ||= newUid();
+  Object.assign(form, f);
+  draft.value = null;
+  dirty.value = true;
+}
+function discardDraft() {
+  draft.value = null;
+  clearDraft();
+}
+
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  form,
+  () => {
+    dirty.value = snapshot() !== savedSnapshot;
+    clearTimeout(draftTimer);
+    // while a restore offer is open, don't overwrite the stored draft
+    if (dirty.value && !draft.value) draftTimer = setTimeout(writeDraft, 600);
+  },
+  { deep: true },
+);
+
+const draftAge = computed(() => {
+  if (!draft.value) return "";
+  const min = Math.round((Date.now() - draft.value.at) / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `${h} h ago` : new Date(draft.value.at).toLocaleString();
+});
+
+// warn before closing the tab / leaving with unsaved changes
+function beforeUnload(e: BeforeUnloadEvent) {
+  if (!dirty.value) return;
+  writeDraft();
+  e.preventDefault();
+  e.returnValue = "";
+}
+onMounted(() => window.addEventListener("beforeunload", beforeUnload));
+onBeforeUnmount(() => {
+  window.removeEventListener("beforeunload", beforeUnload);
+  clearTimeout(draftTimer);
+  if (dirty.value) writeDraft();
+});
+onBeforeRouteLeave(() => {
+  if (!dirty.value || saving.value) return true;
+  writeDraft();
+  return window.confirm("You have unsaved changes. Leave anyway? (A draft is kept and offered when you come back.)");
+});
 
 watch(
   () => form.title,
@@ -125,6 +232,7 @@ const lines = (text: string) =>
   text.split("\n").map((l) => l.trim()).filter(Boolean);
 
 const saving = ref(false);
+const errorBox = ref<HTMLElement | null>(null);
 const error = ref<string | null>(null);
 const saved = ref(false);
 
@@ -153,9 +261,9 @@ async function save() {
     good_to_know: form.good_to_know,
     categories: form.categories,
     destinations: form.destinations,
-    itinerary_days: form.itinerary_days.map((d, i) => ({
+    itinerary_days: form.itinerary_days.map(({ uid: _uid, span: _span, ...d }, i) => ({
       ...d,
-      day_number: i + 1,
+      day_number: dayStart.value[i] ?? i + 1,
       map_label: d.map_label || null,
       lat: d.lat === "" || d.lat === null ? null : Number(d.lat),
       lng: d.lng === "" || d.lng === null ? null : Number(d.lng),
@@ -166,14 +274,35 @@ async function save() {
   try {
     if (isNew.value) {
       const created = await adminFetch<Tour>("/tours", { method: "POST", body: payload });
+      clearDraft();
+      savedSnapshot = snapshot();
+      dirty.value = false;
       await navigateTo(`/admin/tours/${created.id}`);
     } else {
-      await adminFetch(`/tours/${id.value}`, { method: "PUT", body: payload });
+      const fresh = await adminFetch<Tour>(`/tours/${id.value}`, { method: "PUT", body: payload });
+      // new departures now have ids; keep them so the next save updates them
+      (fresh.departures ?? []).forEach((d: any, i: number) => {
+        if (form.departures[i]) form.departures[i]!.id = d.id;
+      });
+      clearDraft();
+      savedSnapshot = snapshot();
+      dirty.value = false;
       saved.value = true;
       setTimeout(() => (saved.value = false), 2500);
     }
   } catch (e) {
-    error.value = adminError(e);
+    writeDraft();
+    const status = (e as { statusCode?: number })?.statusCode;
+    error.value =
+      status === 401
+        ? "Your session ended. Your changes are kept as a draft — sign in again and open this tour to restore them."
+        : status && status >= 500
+          ? "The server could not save the tour. Nothing was changed, and your edits are kept as a draft here — try Save again."
+          : !status
+            ? "No connection to the server. Your edits are kept as a draft — try Save again in a moment."
+            : adminError(e);
+    await nextTick();
+    errorBox.value?.scrollIntoView({ behavior: "smooth", block: "center" });
   } finally {
     saving.value = false;
   }
@@ -181,6 +310,8 @@ async function save() {
 
 function addDay() {
   form.itinerary_days.push({
+    uid: newUid(),
+    span: 1,
     day_number: form.itinerary_days.length + 1,
     title: "",
     description: "",
@@ -197,6 +328,32 @@ function addDay() {
 const openPicker = ref(-1);
 // days whose map label was filled in automatically from a map pick
 const autoLabelled = new WeakSet<object>();
+
+// first day number of every row, counting multi-day rows
+const dayStart = computed(() => {
+  let n = 1;
+  return form.itinerary_days.map((d) => {
+    const start = n;
+    n += Math.max(1, Number(d.span) || 1);
+    return start;
+  });
+});
+const totalDays = computed(() =>
+  form.itinerary_days.reduce((sum, d) => sum + Math.max(1, Number(d.span) || 1), 0),
+);
+function dayLabel(i: number) {
+  const start = dayStart.value[i] ?? i + 1;
+  const span = Math.max(1, Number(form.itinerary_days[i]?.span) || 1);
+  return span > 1 ? `Days ${start}–${start + span - 1}` : `Day ${start}`;
+}
+
+function removeDay(index: number) {
+  const day = form.itinerary_days[index];
+  if (day && (day.title || day.description) && !window.confirm(`Delete ${dayLabel(index).toLowerCase()}${day.title ? ` “${day.title}”` : ""}?`)) return;
+  form.itinerary_days.splice(index, 1);
+  if (openPicker.value === index) openPicker.value = -1;
+  else if (openPicker.value > index) openPicker.value--;
+}
 
 function togglePicker(index: number) {
   openPicker.value = openPicker.value === index ? -1 : index;
@@ -245,7 +402,7 @@ watch(
 
 <template>
   <form @submit.prevent="save">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="sticky top-0 z-20 -mx-1 mb-6 flex flex-wrap items-center justify-between gap-3 bg-slate-50/90 px-1 py-2 backdrop-blur">
       <div class="flex items-center gap-3">
         <NuxtLink to="/admin/tours" class="adm-btn-outline !px-2.5"><ArrowLeft :size="15" /></NuxtLink>
         <h1 class="adm-page-title">
@@ -254,6 +411,9 @@ watch(
       </div>
       <div class="flex items-center gap-2">
         <span v-if="saved" class="text-sm font-bold text-emerald-600">Saved ✓</span>
+        <span v-else-if="dirty" class="text-xs font-semibold text-amber-600" title="Kept as a draft in this browser until you save">
+          Unsaved changes · draft kept
+        </span>
         <button type="submit" :disabled="saving" class="adm-btn-primary">
           <Loader2 v-if="saving" :size="14" class="animate-spin" />
           <Save v-else :size="14" />
@@ -262,7 +422,20 @@ watch(
       </div>
     </div>
 
-    <p v-if="error" class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ error }}</p>
+    <div
+      v-if="draft"
+      class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+    >
+      <History :size="16" class="shrink-0" />
+      <span class="flex-1 font-medium">You have unsaved changes to this tour from {{ draftAge }}.</span>
+      <button type="button" class="adm-btn-primary !py-1.5 text-xs" @click="restoreDraft">Restore draft</button>
+      <button type="button" class="adm-btn-outline !py-1.5 text-xs" @click="discardDraft">Discard</button>
+    </div>
+
+    <div v-if="error" ref="errorBox" class="mb-4 flex items-start gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+      <span class="flex-1">{{ error }}</span>
+      <button type="button" class="text-red-400 hover:text-red-700" aria-label="Dismiss" @click="error = null"><X :size="15" /></button>
+    </div>
 
     <div class="grid gap-6 xl:grid-cols-[1fr_320px]">
       <div class="space-y-6">
@@ -335,24 +508,36 @@ watch(
         <!-- itinerary -->
         <section class="adm-card">
           <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-bold text-slate-900">Itinerary ({{ form.itinerary_days.length }} days)</h2>
+            <h2 class="font-bold text-slate-900">
+              Itinerary ({{ totalDays }} days)
+              <span
+                v-if="form.itinerary_days.length && totalDays !== Number(form.duration_days)"
+                class="ml-2 text-xs font-semibold text-amber-600"
+              >duration is set to {{ form.duration_days }}</span>
+            </h2>
             <button type="button" class="adm-btn-outline" @click="addDay"><Plus :size="13" /> Add day</button>
           </div>
           <div
             v-for="(day, i) in form.itinerary_days"
-            :key="i"
+            :key="day.uid"
             class="mb-3 rounded-lg border p-3 transition-colors"
             :class="i === openPicker ? 'border-primary-400 bg-primary-50/40' : 'border-slate-200'"
           >
             <div class="mb-2 flex items-center justify-between">
-              <span class="text-xs font-extrabold uppercase text-primary-700">Day {{ i + 1 }}</span>
-              <button type="button" class="adm-btn-danger !px-2.5" @click="form.itinerary_days.splice(i, 1)">
+              <div class="flex items-center gap-3">
+                <span class="text-xs font-extrabold uppercase text-primary-700">{{ dayLabel(i) }}</span>
+                <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-500" title="Several days at the same place (e.g. 4 days of horse riding) can be one row">
+                  Number of days
+                  <input v-model.number="day.span" type="number" min="1" max="30" class="adm-input !w-16 !py-1 text-xs" />
+                </label>
+              </div>
+              <button type="button" class="adm-btn-danger !px-2.5" @click="removeDay(i)">
                 <Trash2 :size="14" />
               </button>
             </div>
             <div class="space-y-2">
               <input v-model="day.title" placeholder="Day title" class="adm-input" />
-              <textarea v-model="day.description" placeholder="Description" rows="2" class="adm-input" />
+              <AdminRichEditor v-model="day.description" placeholder="Description — use the list button for activities" />
               <div class="grid gap-2 sm:grid-cols-3">
                 <input v-model="day.meals" placeholder="Meals (B+L+D)" class="adm-input" />
                 <input v-model="day.accommodation" placeholder="Accommodation" class="adm-input" />

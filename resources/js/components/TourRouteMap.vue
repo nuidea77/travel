@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
+import { formatDays } from "~/utils/day-ranges";
 
 type Stop = {
   day_number: number;
@@ -15,27 +16,39 @@ const props = defineProps<{ stops: Stop[] }>();
 const UB = { lat: 47.9188, lng: 106.9176 };
 const FLIGHT_KM = 520; // straight-line jumps longer than this are drawn as flights
 
-type Pt = { lat: number; lng: number; day?: number; label?: string; isUb?: boolean };
+type Pt = { lat: number; lng: number; days: number[]; label?: string; isUb?: boolean };
 
 function kmBetween(a: Pt, b: Pt) {
   const kx = Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180) * 111.32;
   return Math.hypot((a.lng - b.lng) * kx, (a.lat - b.lat) * 110.57);
 }
 
-// route: Ulaanbaatar first, then every day stop with coordinates;
-// consecutive stops at (almost) the same place collapse into one point
+// route: Ulaanbaatar first, then every day stop with coordinates.
+// Consecutive days at (almost) the same place become one point that
+// carries all of them (days 3 and 4 at Naiman Nuur → "3–4"). A day row
+// followed by a gap in the numbering (day 3, next row day 7) covers the
+// days in between too, so it reads "3–6".
 const route = computed<Pt[]>(() => {
-  const pts: Pt[] = [{ ...UB, isUb: true }];
-  for (const s of [...props.stops].sort((a, b) => a.day_number - b.day_number)) {
+  const sorted = [...props.stops].sort((a, b) => a.day_number - b.day_number);
+  const pts: Pt[] = [{ ...UB, days: [], isUb: true }];
+  sorted.forEach((s, i) => {
     const lat = Number(s.lat);
     const lng = Number(s.lng);
-    if (!s.lat || !s.lng || Number.isNaN(lat) || Number.isNaN(lng)) continue;
-    const p: Pt = { lat, lng, day: s.day_number, label: s.map_label || s.title.slice(0, 26) };
-    const prev = pts[pts.length - 1];
-    if (prev && kmBetween(prev, p) < 12) continue;
-    if (kmBetween({ ...UB } as Pt, p) < 25) p.isUb = true;
+    if (!s.lat || !s.lng || Number.isNaN(lat) || Number.isNaN(lng)) return;
+    const next = sorted[i + 1];
+    const last = next && next.day_number > s.day_number + 1 ? next.day_number - 1 : s.day_number;
+    const days: number[] = [];
+    for (let d = s.day_number; d <= last; d++) days.push(d);
+    const p: Pt = { lat, lng, days, label: s.map_label || s.title.slice(0, 26) };
+    const prev = pts[pts.length - 1]!;
+    if (pts.length > 1 && kmBetween(prev, p) < 12) {
+      prev.days.push(...days);
+      if (!prev.label && p.label) prev.label = p.label;
+      return;
+    }
+    if (kmBetween(UB as Pt, p) < 25) p.isUb = true;
     pts.push(p);
-  }
+  });
   return pts;
 });
 
@@ -46,10 +59,10 @@ const enough = computed(() => route.value.filter((p) => !p.isUb).length >= 2);
 const markers = computed(() => {
   const out: { lat: number; lng: number; label?: string; days: number[] }[] = [];
   for (const p of route.value) {
-    if (p.isUb || !p.day) continue;
+    if (p.isUb || !p.days.length) continue;
     const near = out.find((m) => kmBetween(m as Pt, p) < 14);
-    if (near) near.days.push(p.day);
-    else out.push({ lat: p.lat, lng: p.lng, label: p.label, days: [p.day] });
+    if (near) near.days.push(...p.days);
+    else out.push({ lat: p.lat, lng: p.lng, label: p.label, days: [...p.days] });
   }
   return out;
 });
@@ -147,13 +160,14 @@ async function render() {
   // numbered day markers; labels are handled by applyLabels()
   labelled = [];
   for (const m of markers.value) {
-    const dayText = m.days.join("·");
+    const dayText = formatDays(m.days);
+    const wide = dayText.length > 2;
     const marker = L.marker([m.lat, m.lng], {
       icon: L.divIcon({
         className: "",
-        html: `<div class="trm-marker${dayText.length > 2 ? " trm-marker--wide" : ""}">${dayText}</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
+        html: `<div class="trm-marker${wide ? " trm-marker--wide" : ""}">${dayText}</div>`,
+        iconSize: wide ? [Math.max(28, dayText.length * 7 + 12), 28] : [28, 28],
+        iconAnchor: wide ? [Math.max(28, dayText.length * 7 + 12) / 2, 14] : [14, 14],
       }),
     });
     marker.addTo(layer!);
@@ -229,8 +243,12 @@ onBeforeUnmount(() => {
   box-shadow: 0 2px 6px rgba(12, 42, 68, 0.45);
 }
 .trm-marker--wide {
-  font-size: 9.5px;
-  letter-spacing: -0.3px;
+  width: auto;
+  min-width: 28px;
+  padding: 0 7px;
+  font-size: 11px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
 }
 .trm-star {
   display: flex;

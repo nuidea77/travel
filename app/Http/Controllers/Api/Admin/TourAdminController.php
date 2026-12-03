@@ -7,6 +7,7 @@ use App\Models\Tour;
 use Illuminate\Http\JsonResponse;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TourAdminController extends Controller
 {
@@ -31,8 +32,13 @@ class TourAdminController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validated($request);
-        $tour = Tour::create($data['attributes']);
-        $this->syncRelations($tour, $data);
+        // all or nothing: a failure half-way never leaves a tour without days
+        $tour = DB::transaction(function () use ($data) {
+            $tour = Tour::create($data['attributes']);
+            $this->syncRelations($tour, $data);
+
+            return $tour;
+        });
 
         return response()->json($this->fresh($tour), 201);
     }
@@ -40,8 +46,11 @@ class TourAdminController extends Controller
     public function update(Request $request, Tour $tour): JsonResponse
     {
         $data = $this->validated($request, $tour->id);
-        $tour->update($data['attributes']);
-        $this->syncRelations($tour, $data);
+        // all or nothing: a failure half-way never leaves a tour without days
+        DB::transaction(function () use ($tour, $data) {
+            $tour->update($data['attributes']);
+            $this->syncRelations($tour, $data);
+        });
 
         return response()->json($this->fresh($tour));
     }
@@ -91,11 +100,11 @@ class TourAdminController extends Controller
             'destinations.*' => ['integer', 'exists:destinations,id'],
             'itinerary_days' => ['array'],
             'itinerary_days.*.day_number' => ['required', 'integer', 'min:1'],
-            'itinerary_days.*.title' => ['required', 'string'],
+            'itinerary_days.*.title' => ['required', 'string', 'max:255'],
             'itinerary_days.*.description' => ['nullable', 'string'],
-            'itinerary_days.*.meals' => ['nullable', 'string'],
-            'itinerary_days.*.accommodation' => ['nullable', 'string'],
-            'itinerary_days.*.distance' => ['nullable', 'string'],
+            'itinerary_days.*.meals' => ['nullable', 'string', 'max:255'],
+            'itinerary_days.*.accommodation' => ['nullable', 'string', 'max:255'],
+            'itinerary_days.*.distance' => ['nullable', 'string', 'max:255'],
             'itinerary_days.*.map_label' => ['nullable', 'string', 'max:120'],
             'itinerary_days.*.lat' => ['nullable', 'numeric', 'between:-90,90'],
             'itinerary_days.*.lng' => ['nullable', 'numeric', 'between:-180,180'],
@@ -104,12 +113,32 @@ class TourAdminController extends Controller
             'prices.*.max_people' => ['required', 'integer', 'min:1'],
             'prices.*.price' => ['required', 'numeric', 'min:0'],
             'departures' => ['array'],
+            'departures.*.id' => ['nullable', 'integer'],
             'departures.*.start_date' => ['required', 'date'],
-            'departures.*.end_date' => ['required', 'date'],
+            'departures.*.end_date' => ['required', 'date', 'after_or_equal:departures.*.start_date'],
             'departures.*.price' => ['nullable', 'numeric'],
             'departures.*.seats_total' => ['required', 'integer', 'min:1'],
             'departures.*.seats_left' => ['required', 'integer', 'min:0'],
             'departures.*.status' => ['required', 'in:open,guaranteed,full'],
+        ], [
+            // say which row is wrong instead of "itinerary_days.3.title"
+            'itinerary_days.*.title.required' => 'Day :position needs a title.',
+            'itinerary_days.*.title.max' => 'Day :position: the title is too long (max 255 characters).',
+            'itinerary_days.*.meals.max' => 'Day :position: meals is too long (max 255 characters).',
+            'itinerary_days.*.accommodation.max' => 'Day :position: accommodation is too long (max 255 characters).',
+            'itinerary_days.*.distance.max' => 'Day :position: distance is too long (max 255 characters).',
+            'itinerary_days.*.map_label.max' => 'Day :position: the map name is too long (max 120 characters).',
+            'itinerary_days.*.lat.*' => 'Day :position: the map location is invalid — choose it on the map again.',
+            'itinerary_days.*.lng.*' => 'Day :position: the map location is invalid — choose it on the map again.',
+            'good_to_know.*.title.required' => 'Good to know #:position needs a title.',
+            'good_to_know.*.body.required' => 'Good to know #:position needs some text.',
+            'prices.*.*' => 'Price tier #:position is incomplete.',
+            'departures.*.start_date.*' => 'Departure #:position needs a start date.',
+            'departures.*.end_date.required' => 'Departure #:position needs an end date.',
+            'departures.*.end_date.date' => 'Departure #:position needs an end date.',
+            'departures.*.end_date.after_or_equal' => 'Departure #:position ends before it starts.',
+            'departures.*.seats_total.*' => 'Departure #:position: seats must be 1 or more.',
+            'departures.*.seats_left.*' => 'Departure #:position: seats left must be 0 or more.',
         ]);
 
         return [
@@ -139,7 +168,7 @@ class TourAdminController extends Controller
         if (is_array($data['itinerary_days'])) {
             $tour->itineraryDays()->delete();
             $tour->itineraryDays()->createMany(array_map(function (array $day) {
-                $day['description'] = $day['description'] ?? '';
+                $day['description'] = HtmlSanitizer::clean($day['description'] ?? '') ?? '';
 
                 return $day;
             }, $data['itinerary_days']));
@@ -149,8 +178,21 @@ class TourAdminController extends Controller
             $tour->prices()->createMany($data['prices']);
         }
         if (is_array($data['departures'])) {
-            $tour->departures()->delete();
-            $tour->departures()->createMany($data['departures']);
+            // update rows in place (bookings point at departure ids), add new
+            // ones, and remove only the departures that were deleted
+            $keep = [];
+            foreach ($data['departures'] as $row) {
+                $id = $row['id'] ?? null;
+                unset($row['id']);
+                $existing = $id ? $tour->departures()->whereKey($id)->first() : null;
+                if ($existing) {
+                    $existing->update($row);
+                    $keep[] = $existing->id;
+                } else {
+                    $keep[] = $tour->departures()->create($row)->id;
+                }
+            }
+            $tour->departures()->whereNotIn('id', $keep)->delete();
         }
     }
 }

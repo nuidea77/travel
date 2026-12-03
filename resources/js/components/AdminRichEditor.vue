@@ -14,19 +14,14 @@ import {
 } from "lucide-vue-next";
 import { Editor, EditorContent } from "@tiptap/vue-3";
 import StarterKit from "@tiptap/starter-kit";
+import { textToHtml } from "~/utils/rich-text";
 
 const props = defineProps<{ modelValue: string; placeholder?: string }>();
 const emit = defineEmits<{ (e: "update:modelValue", value: string): void }>();
 
-/** Seeded content may be plain text — lift it into paragraphs once. */
-function toHtml(value: string): string {
-  if (!value) return "";
-  if (/<[a-z][^>]*>/i.test(value)) return value;
-  return value
-    .split(/\n{2,}/)
-    .map((p) => `<p>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</p>`)
-    .join("");
-}
+/** Seeded/pasted content may be plain text — lift it into HTML once
+ *  (bullets "•" become a real list). */
+const toHtml = (value: string) => textToHtml(value);
 
 const editor = shallowRef<Editor | null>(null);
 const tick = ref(0);
@@ -56,7 +51,7 @@ watch(
     if (!e) return;
     const html = toHtml(value);
     if (html !== e.getHTML() && !(e.isEmpty && !value)) {
-      e.commands.setContent(html);
+      e.commands.setContent(html, { emitUpdate: false });
     }
   },
 );
